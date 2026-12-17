@@ -222,7 +222,7 @@ export default function Page() {
         setBirth((b) => ({ ...b, city: name, longitude: j.longitude as number, utcOffsetMinutes: j.utcOffsetMinutes as number }));
         setCityStatus(`${name} set. Longitude ${j.longitude.toFixed(2)}°, UTC offset ${j.utcOffsetMinutes >= 0 ? "+" : ""}${(j.utcOffsetMinutes / 60).toFixed(j.utcOffsetMinutes % 60 ? 2 : 0)} hours on your birth date.`);
       } else if (j.reason === "not-configured") {
-        setCityStatus("This demo uses the ten built-in cities above. Any-city lookup runs in the full version.");
+        setCityStatus("City lookup is not switched on in this build. Pick the nearest built-in city above.");
       } else {
         setCityStatus(`Could not place ${query}. Your current city stays set; try adding the country, or pick the nearest built-in city.`);
       }
@@ -356,7 +356,7 @@ export default function Page() {
                 </button>
               </span>
             </label>
-            <p className="hint" id="city-lookup-hint">In the full version this looks up any city through Monid, with the UTC offset in force on your birth date. This demo uses the ten built-in cities.</p>
+            <p className="hint" id="city-lookup-hint">Any city lookup runs through Monid, with the UTC offset in force on your birth date.</p>
             {cityStatus ? <p className="hint" role="status">{cityStatus}</p> : null}
             <div className="chips" role="group" aria-label="Gender for decade direction" aria-describedby="gender-hint">
               {(["female", "male"] as const).map((g) => (
