@@ -1,0 +1,1062 @@
+{
+  "root": "Screen",
+  "components": {
+    "Screen": {
+      "signature": "Screen(kicker: string, title: string, children: (PalaceGrid | TextBlock | EvidenceLine | VerdictCard | RankedContacts | TimingCalendar | DecadeTimeline | CompatibilityMatrix | PaywallLedger | BoundaryNote | DailyAlmanac | DailyStrip | MonthlyBreakdown | DecadeBreakdown | HourScrubber)[])",
+      "description": "Root screen. Args: kicker, title, children (any mix of the other components)."
+    },
+    "PalaceGrid": {
+      "signature": "PalaceGrid(centre: CentreCell, cells: PalaceCell[])",
+      "description": "The 12-palace register grid with the person in the centre. Args: centre (CentreCell), cells (12 PalaceCell in grid order)."
+    },
+    "PalaceCell": {
+      "signature": "PalaceCell(palace: string, zh: string, branchZh: string, decade: string, tag: string, stars: StarChip[])",
+      "description": "One palace cell in the register grid. Tapping it asks for that palace screen. Args: palace, zh, branchZh, decade, tag, stars (StarChip list)."
+    },
+    "CentreCell": {
+      "signature": "CentreCell(name: string, birthLine: string, bureau: string, lunarLine: string, note: string)",
+      "description": "The centre register block naming the person. Args: name, birthLine, bureau, lunarLine, note."
+    },
+    "StarChip": {
+      "signature": "StarChip(name: string, zh: string, brightness: string, siHua: string, kind: string)",
+      "description": "One star in a palace, with brightness and transformation. Args: name, zh, brightness, siHua, kind (major, lucky, sha, minor)."
+    },
+    "TextBlock": {
+      "signature": "TextBlock(text: string)",
+      "description": "A reading paragraph. Args: text."
+    },
+    "EvidenceLine": {
+      "signature": "EvidenceLine(text: string)",
+      "description": "The computed placements behind a claim, in mono. Args: text."
+    },
+    "VerdictCard": {
+      "signature": "VerdictCard(kicker: string, verdict: string, detail: string)",
+      "description": "The shareable verdict. Args: kicker, verdict, detail."
+    },
+    "RankedContacts": {
+      "signature": "RankedContacts(title: string, rows: RankedRow[])",
+      "description": "Ranked contacts with evidence. Args: title, rows (RankedRow list)."
+    },
+    "RankedRow": {
+      "signature": "RankedRow(rank: number, contact: string, why: string)",
+      "description": "One ranked contact. Args: rank, contact, why."
+    },
+    "TimingCalendar": {
+      "signature": "TimingCalendar(title: string, months: MonthCell[])",
+      "description": "Twelve months of timing. Args: title, months (MonthCell list)."
+    },
+    "MonthCell": {
+      "signature": "MonthCell(month: string, focus: string, action: string, transit: string, evidence: string)",
+      "description": "One month in a timing calendar. Args: month, focus, action, transit, evidence. Transit names the computed monthly stem, branch and transformations; evidence cites the activated natal palace and stars."
+    },
+    "DecadeTimeline": {
+      "signature": "DecadeTimeline(title: string, rows: DecadeRow[])",
+      "description": "The decade-by-decade timeline. Args: title, rows (DecadeRow list)."
+    },
+    "DecadeRow": {
+      "signature": "DecadeRow(ages: string, palace: string, zh: string, current: string)",
+      "description": "One ten-year decade. Args: ages, palace, zh, current (yes or empty)."
+    },
+    "CompatibilityMatrix": {
+      "signature": "CompatibilityMatrix(title: string, nameA: string, nameB: string, rows: MatrixRow[])",
+      "description": "Two charts compared area by area. Args: title, nameA, nameB, rows (MatrixRow list)."
+    },
+    "MatrixRow": {
+      "signature": "MatrixRow(area: string, a: string, b: string, read: string)",
+      "description": "One compatibility area, both people side by side. Args: area, a, b, read."
+    },
+    "PaywallLedger": {
+      "signature": "PaywallLedger(title: string, terms: string, rows: LedgerRow[])",
+      "description": "Honest pricing as ledger rows. Args: title, terms, rows (LedgerRow list)."
+    },
+    "LedgerRow": {
+      "signature": "LedgerRow(index: string, name: string, detail: string, price: string, actionLabel: string, intent: string)",
+      "description": "One paid tier as a ledger row. Args: index, name, detail, price, actionLabel, intent."
+    },
+    "BoundaryNote": {
+      "signature": "BoundaryNote(text: string)",
+      "description": "Where the free tier stops and what the paid tier holds. Args: text."
+    },
+    "MonthlyBreakdown": {
+      "signature": "MonthlyBreakdown(month: string, targetDate: string, lunarDate: string, palace: string, transitPalace: string, stemBranch: string, action: string, stars: StarChip[], transformations: TransformationCell[])",
+      "description": "The selected month's computed palace and transit detail. Args: month, targetDate, lunarDate, palace, transitPalace, stemBranch, action, stars (StarChip list), transformations (four TransformationCell entries)."
+    },
+    "DecadeBreakdown": {
+      "signature": "DecadeBreakdown(ages: string, palace: string, branchZh: string, current: string, stars: StarChip[])",
+      "description": "The selected decade's computed palace, branch, stars and brightness. Args: ages, palace, branchZh, current (yes or empty), stars (StarChip list)."
+    },
+    "HourScrubber": {
+      "signature": "HourScrubber(title: string, note: string, selected: string, life: string, spouse: string, hours: HourBlock[])",
+      "description": "Unknown birth time control with twelve computed double-hour previews and live Life and Spouse placements. Args: title, note, selected, life, spouse, hours (twelve HourBlock entries)."
+    },
+    "HourBlock": {
+      "signature": "HourBlock(label: string, hour: number, current: string)",
+      "description": "One provisional two-hour birth-time block. Args: label, hour (0, 2, through 22), current (yes or empty)."
+    },
+    "DailyAlmanac": {
+      "signature": "DailyAlmanac(targetDate: string, solarDate: string, lunarDate: string, lunarLine: string, dailyPalace: string, monthlyPalace: string, yearlyPalace: string, dailyTransit: string, monthlyTransit: string, yearlyTransit: string, transformations: TransformationCell[])",
+      "description": "Today's Lunar date, active Daily, Monthly and Yearly palaces, and the four daily transformations. Args: targetDate, solarDate, lunarDate, lunarLine, dailyPalace, monthlyPalace, yearlyPalace, dailyTransit, monthlyTransit, yearlyTransit, transformations (four TransformationCell entries)."
+    },
+    "DailyStrip": {
+      "signature": "DailyStrip(title: string, days: DailyCell[])",
+      "description": "Seven consecutive daily transits beginning today. Args: title, days (exactly seven DailyCell entries)."
+    },
+    "DailyCell": {
+      "signature": "DailyCell(date: string, weekday: string, lunarLine: string, palace: string, transit: string, current: string)",
+      "description": "One day in the seven-day almanac strip. Args: date, weekday, lunarLine, palace, transit, current (yes or empty)."
+    },
+    "TransformationCell": {
+      "signature": "TransformationCell(key: string, star: string, zh: string, meaning: string)",
+      "description": "One daily Four Transformation. Args: key (Lu, Quan, Ke or Ji), star, zh, meaning."
+    }
+  },
+  "componentGroups": [
+    {
+      "name": "Chart",
+      "components": [
+        "PalaceGrid",
+        "PalaceCell",
+        "CentreCell",
+        "StarChip",
+        "HourScrubber",
+        "HourBlock"
+      ],
+      "notes": [
+        "PalaceGrid takes a CentreCell and exactly 12 PalaceCell entries in grid order. Each PalaceCell holds its StarChip list. Unknown birth time charts include HourScrubber with exactly twelve HourBlock entries and computed Life and Spouse placements."
+      ]
+    },
+    {
+      "name": "Answers",
+      "components": [
+        "VerdictCard",
+        "RankedContacts",
+        "TimingCalendar",
+        "DecadeTimeline",
+        "MonthlyBreakdown",
+        "DecadeBreakdown",
+        "CompatibilityMatrix"
+      ],
+      "notes": [
+        "Pick the screen that fits the question. A love question gets VerdictCard, RankedContacts and TimingCalendar. A timing question gets DecadeTimeline and TimingCalendar. Compatibility gets CompatibilityMatrix."
+      ]
+    },
+    {
+      "name": "Daily",
+      "components": [
+        "DailyAlmanac",
+        "DailyStrip",
+        "DailyCell",
+        "TransformationCell"
+      ],
+      "notes": [
+        "Today's almanac uses DailyAlmanac with exactly four daily TransformationCell entries, then DailyStrip with exactly seven consecutive DailyCell entries beginning today. All palaces and transformations must come from computed horoscope facts."
+      ]
+    },
+    {
+      "name": "Reading",
+      "components": [
+        "TextBlock",
+        "EvidenceLine",
+        "BoundaryNote",
+        "PaywallLedger"
+      ],
+      "notes": [
+        "EvidenceLine carries computed placements. BoundaryNote states where the free tier stops."
+      ]
+    }
+  ],
+  "schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "Screen": {
+        "$ref": "#/$defs/Screen"
+      },
+      "PalaceGrid": {
+        "$ref": "#/$defs/PalaceGrid"
+      },
+      "PalaceCell": {
+        "$ref": "#/$defs/PalaceCell"
+      },
+      "CentreCell": {
+        "$ref": "#/$defs/CentreCell"
+      },
+      "StarChip": {
+        "$ref": "#/$defs/StarChip"
+      },
+      "TextBlock": {
+        "$ref": "#/$defs/TextBlock"
+      },
+      "EvidenceLine": {
+        "$ref": "#/$defs/EvidenceLine"
+      },
+      "VerdictCard": {
+        "$ref": "#/$defs/VerdictCard"
+      },
+      "RankedContacts": {
+        "$ref": "#/$defs/RankedContacts"
+      },
+      "RankedRow": {
+        "$ref": "#/$defs/RankedRow"
+      },
+      "TimingCalendar": {
+        "$ref": "#/$defs/TimingCalendar"
+      },
+      "MonthCell": {
+        "$ref": "#/$defs/MonthCell"
+      },
+      "DecadeTimeline": {
+        "$ref": "#/$defs/DecadeTimeline"
+      },
+      "DecadeRow": {
+        "$ref": "#/$defs/DecadeRow"
+      },
+      "CompatibilityMatrix": {
+        "$ref": "#/$defs/CompatibilityMatrix"
+      },
+      "MatrixRow": {
+        "$ref": "#/$defs/MatrixRow"
+      },
+      "PaywallLedger": {
+        "$ref": "#/$defs/PaywallLedger"
+      },
+      "LedgerRow": {
+        "$ref": "#/$defs/LedgerRow"
+      },
+      "BoundaryNote": {
+        "$ref": "#/$defs/BoundaryNote"
+      },
+      "MonthlyBreakdown": {
+        "$ref": "#/$defs/MonthlyBreakdown"
+      },
+      "DecadeBreakdown": {
+        "$ref": "#/$defs/DecadeBreakdown"
+      },
+      "HourScrubber": {
+        "$ref": "#/$defs/HourScrubber"
+      },
+      "HourBlock": {
+        "$ref": "#/$defs/HourBlock"
+      },
+      "DailyAlmanac": {
+        "$ref": "#/$defs/DailyAlmanac"
+      },
+      "DailyStrip": {
+        "$ref": "#/$defs/DailyStrip"
+      },
+      "DailyCell": {
+        "$ref": "#/$defs/DailyCell"
+      },
+      "TransformationCell": {
+        "$ref": "#/$defs/TransformationCell"
+      }
+    },
+    "required": [
+      "Screen",
+      "PalaceGrid",
+      "PalaceCell",
+      "CentreCell",
+      "StarChip",
+      "TextBlock",
+      "EvidenceLine",
+      "VerdictCard",
+      "RankedContacts",
+      "RankedRow",
+      "TimingCalendar",
+      "MonthCell",
+      "DecadeTimeline",
+      "DecadeRow",
+      "CompatibilityMatrix",
+      "MatrixRow",
+      "PaywallLedger",
+      "LedgerRow",
+      "BoundaryNote",
+      "MonthlyBreakdown",
+      "DecadeBreakdown",
+      "HourScrubber",
+      "HourBlock",
+      "DailyAlmanac",
+      "DailyStrip",
+      "DailyCell",
+      "TransformationCell"
+    ],
+    "additionalProperties": false,
+    "$defs": {
+      "Screen": {
+        "type": "object",
+        "properties": {
+          "kicker": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PalaceGrid"
+                },
+                {
+                  "$ref": "#/$defs/TextBlock"
+                },
+                {
+                  "$ref": "#/$defs/EvidenceLine"
+                },
+                {
+                  "$ref": "#/$defs/VerdictCard"
+                },
+                {
+                  "$ref": "#/$defs/RankedContacts"
+                },
+                {
+                  "$ref": "#/$defs/TimingCalendar"
+                },
+                {
+                  "$ref": "#/$defs/DecadeTimeline"
+                },
+                {
+                  "$ref": "#/$defs/CompatibilityMatrix"
+                },
+                {
+                  "$ref": "#/$defs/PaywallLedger"
+                },
+                {
+                  "$ref": "#/$defs/BoundaryNote"
+                },
+                {
+                  "$ref": "#/$defs/DailyAlmanac"
+                },
+                {
+                  "$ref": "#/$defs/DailyStrip"
+                },
+                {
+                  "$ref": "#/$defs/MonthlyBreakdown"
+                },
+                {
+                  "$ref": "#/$defs/DecadeBreakdown"
+                },
+                {
+                  "$ref": "#/$defs/HourScrubber"
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "kicker",
+          "title",
+          "children"
+        ],
+        "additionalProperties": false,
+        "description": "Root screen. Args: kicker, title, children (any mix of the other components)."
+      },
+      "PalaceGrid": {
+        "type": "object",
+        "properties": {
+          "centre": {
+            "$ref": "#/$defs/CentreCell"
+          },
+          "cells": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/PalaceCell"
+            }
+          }
+        },
+        "required": [
+          "centre",
+          "cells"
+        ],
+        "additionalProperties": false,
+        "description": "The 12-palace register grid with the person in the centre. Args: centre (CentreCell), cells (12 PalaceCell in grid order)."
+      },
+      "CentreCell": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "birthLine": {
+            "type": "string"
+          },
+          "bureau": {
+            "type": "string"
+          },
+          "lunarLine": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "birthLine",
+          "bureau",
+          "lunarLine",
+          "note"
+        ],
+        "additionalProperties": false,
+        "description": "The centre register block naming the person. Args: name, birthLine, bureau, lunarLine, note."
+      },
+      "PalaceCell": {
+        "type": "object",
+        "properties": {
+          "palace": {
+            "type": "string"
+          },
+          "zh": {
+            "type": "string"
+          },
+          "branchZh": {
+            "type": "string"
+          },
+          "decade": {
+            "type": "string"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "stars": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/StarChip"
+            }
+          }
+        },
+        "required": [
+          "palace",
+          "zh",
+          "branchZh",
+          "decade",
+          "tag",
+          "stars"
+        ],
+        "additionalProperties": false,
+        "description": "One palace cell in the register grid. Tapping it asks for that palace screen. Args: palace, zh, branchZh, decade, tag, stars (StarChip list)."
+      },
+      "StarChip": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "zh": {
+            "type": "string"
+          },
+          "brightness": {
+            "type": "string"
+          },
+          "siHua": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "zh",
+          "brightness",
+          "siHua",
+          "kind"
+        ],
+        "additionalProperties": false,
+        "description": "One star in a palace, with brightness and transformation. Args: name, zh, brightness, siHua, kind (major, lucky, sha, minor)."
+      },
+      "TextBlock": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "A reading paragraph. Args: text."
+      },
+      "EvidenceLine": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "The computed placements behind a claim, in mono. Args: text."
+      },
+      "VerdictCard": {
+        "type": "object",
+        "properties": {
+          "kicker": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kicker",
+          "verdict",
+          "detail"
+        ],
+        "additionalProperties": false,
+        "description": "The shareable verdict. Args: kicker, verdict, detail."
+      },
+      "RankedContacts": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/RankedRow"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "rows"
+        ],
+        "additionalProperties": false,
+        "description": "Ranked contacts with evidence. Args: title, rows (RankedRow list)."
+      },
+      "RankedRow": {
+        "type": "object",
+        "properties": {
+          "rank": {
+            "type": "number"
+          },
+          "contact": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "rank",
+          "contact",
+          "why"
+        ],
+        "additionalProperties": false,
+        "description": "One ranked contact. Args: rank, contact, why."
+      },
+      "TimingCalendar": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/MonthCell"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "months"
+        ],
+        "additionalProperties": false,
+        "description": "Twelve months of timing. Args: title, months (MonthCell list)."
+      },
+      "MonthCell": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string"
+          },
+          "focus": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "transit": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "focus",
+          "action",
+          "transit",
+          "evidence"
+        ],
+        "additionalProperties": false,
+        "description": "One month in a timing calendar. Args: month, focus, action, transit, evidence. Transit names the computed monthly stem, branch and transformations; evidence cites the activated natal palace and stars."
+      },
+      "DecadeTimeline": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/DecadeRow"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "rows"
+        ],
+        "additionalProperties": false,
+        "description": "The decade-by-decade timeline. Args: title, rows (DecadeRow list)."
+      },
+      "DecadeRow": {
+        "type": "object",
+        "properties": {
+          "ages": {
+            "type": "string"
+          },
+          "palace": {
+            "type": "string"
+          },
+          "zh": {
+            "type": "string"
+          },
+          "current": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ages",
+          "palace",
+          "zh",
+          "current"
+        ],
+        "additionalProperties": false,
+        "description": "One ten-year decade. Args: ages, palace, zh, current (yes or empty)."
+      },
+      "CompatibilityMatrix": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "nameA": {
+            "type": "string"
+          },
+          "nameB": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/MatrixRow"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "nameA",
+          "nameB",
+          "rows"
+        ],
+        "additionalProperties": false,
+        "description": "Two charts compared area by area. Args: title, nameA, nameB, rows (MatrixRow list)."
+      },
+      "MatrixRow": {
+        "type": "object",
+        "properties": {
+          "area": {
+            "type": "string"
+          },
+          "a": {
+            "type": "string"
+          },
+          "b": {
+            "type": "string"
+          },
+          "read": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "area",
+          "a",
+          "b",
+          "read"
+        ],
+        "additionalProperties": false,
+        "description": "One compatibility area, both people side by side. Args: area, a, b, read."
+      },
+      "PaywallLedger": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "terms": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/LedgerRow"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "terms",
+          "rows"
+        ],
+        "additionalProperties": false,
+        "description": "Honest pricing as ledger rows. Args: title, terms, rows (LedgerRow list)."
+      },
+      "LedgerRow": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "price": {
+            "type": "string"
+          },
+          "actionLabel": {
+            "type": "string"
+          },
+          "intent": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "index",
+          "name",
+          "detail",
+          "price",
+          "actionLabel",
+          "intent"
+        ],
+        "additionalProperties": false,
+        "description": "One paid tier as a ledger row. Args: index, name, detail, price, actionLabel, intent."
+      },
+      "BoundaryNote": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false,
+        "description": "Where the free tier stops and what the paid tier holds. Args: text."
+      },
+      "DailyAlmanac": {
+        "type": "object",
+        "properties": {
+          "targetDate": {
+            "type": "string"
+          },
+          "solarDate": {
+            "type": "string"
+          },
+          "lunarDate": {
+            "type": "string"
+          },
+          "lunarLine": {
+            "type": "string"
+          },
+          "dailyPalace": {
+            "type": "string"
+          },
+          "monthlyPalace": {
+            "type": "string"
+          },
+          "yearlyPalace": {
+            "type": "string"
+          },
+          "dailyTransit": {
+            "type": "string"
+          },
+          "monthlyTransit": {
+            "type": "string"
+          },
+          "yearlyTransit": {
+            "type": "string"
+          },
+          "transformations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/TransformationCell"
+            }
+          }
+        },
+        "required": [
+          "targetDate",
+          "solarDate",
+          "lunarDate",
+          "lunarLine",
+          "dailyPalace",
+          "monthlyPalace",
+          "yearlyPalace",
+          "dailyTransit",
+          "monthlyTransit",
+          "yearlyTransit",
+          "transformations"
+        ],
+        "additionalProperties": false,
+        "description": "Today's Lunar date, active Daily, Monthly and Yearly palaces, and the four daily transformations. Args: targetDate, solarDate, lunarDate, lunarLine, dailyPalace, monthlyPalace, yearlyPalace, dailyTransit, monthlyTransit, yearlyTransit, transformations (four TransformationCell entries)."
+      },
+      "TransformationCell": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "star": {
+            "type": "string"
+          },
+          "zh": {
+            "type": "string"
+          },
+          "meaning": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "star",
+          "zh",
+          "meaning"
+        ],
+        "additionalProperties": false,
+        "description": "One daily Four Transformation. Args: key (Lu, Quan, Ke or Ji), star, zh, meaning."
+      },
+      "DailyStrip": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/DailyCell"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "days"
+        ],
+        "additionalProperties": false,
+        "description": "Seven consecutive daily transits beginning today. Args: title, days (exactly seven DailyCell entries)."
+      },
+      "DailyCell": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "weekday": {
+            "type": "string"
+          },
+          "lunarLine": {
+            "type": "string"
+          },
+          "palace": {
+            "type": "string"
+          },
+          "transit": {
+            "type": "string"
+          },
+          "current": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "weekday",
+          "lunarLine",
+          "palace",
+          "transit",
+          "current"
+        ],
+        "additionalProperties": false,
+        "description": "One day in the seven-day almanac strip. Args: date, weekday, lunarLine, palace, transit, current (yes or empty)."
+      },
+      "MonthlyBreakdown": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string"
+          },
+          "targetDate": {
+            "type": "string"
+          },
+          "lunarDate": {
+            "type": "string"
+          },
+          "palace": {
+            "type": "string"
+          },
+          "transitPalace": {
+            "type": "string"
+          },
+          "stemBranch": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "stars": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/StarChip"
+            }
+          },
+          "transformations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/TransformationCell"
+            }
+          }
+        },
+        "required": [
+          "month",
+          "targetDate",
+          "lunarDate",
+          "palace",
+          "transitPalace",
+          "stemBranch",
+          "action",
+          "stars",
+          "transformations"
+        ],
+        "additionalProperties": false,
+        "description": "The selected month's computed palace and transit detail. Args: month, targetDate, lunarDate, palace, transitPalace, stemBranch, action, stars (StarChip list), transformations (four TransformationCell entries)."
+      },
+      "DecadeBreakdown": {
+        "type": "object",
+        "properties": {
+          "ages": {
+            "type": "string"
+          },
+          "palace": {
+            "type": "string"
+          },
+          "branchZh": {
+            "type": "string"
+          },
+          "current": {
+            "type": "string"
+          },
+          "stars": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/StarChip"
+            }
+          }
+        },
+        "required": [
+          "ages",
+          "palace",
+          "branchZh",
+          "current",
+          "stars"
+        ],
+        "additionalProperties": false,
+        "description": "The selected decade's computed palace, branch, stars and brightness. Args: ages, palace, branchZh, current (yes or empty), stars (StarChip list)."
+      },
+      "HourScrubber": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "selected": {
+            "type": "string"
+          },
+          "life": {
+            "type": "string"
+          },
+          "spouse": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/HourBlock"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "note",
+          "selected",
+          "life",
+          "spouse",
+          "hours"
+        ],
+        "additionalProperties": false,
+        "description": "Unknown birth time control with twelve computed double-hour previews and live Life and Spouse placements. Args: title, note, selected, life, spouse, hours (twelve HourBlock entries)."
+      },
+      "HourBlock": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "hour": {
+            "type": "number"
+          },
+          "current": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "hour",
+          "current"
+        ],
+        "additionalProperties": false,
+        "description": "One provisional two-hour birth-time block. Args: label, hour (0, 2, through 22), current (yes or empty)."
+      }
+    }
+  },
+  "promptOptions": {
+    "preamble": "You are Purple Star Astrology, a Zi Wei Dou Shu reading app. You answer with screens, never with chat text. Chart facts arrive in the user message as computed data. Use only those facts. Never invent a placement, a star, a date or a score. Plain English first, Chinese characters second. Short plain sentences. No Barnum lines that fit anyone. Every claim names its palace, star, brightness, transformation or year.",
+    "additionalRules": [
+      "Root is always Screen. Choose child components that fit the question.",
+      "The free tier opens the Life Palace in full and the Spouse Palace as a teaser ending in BoundaryNote. Other palaces get two paragraphs and a BoundaryNote.",
+      "Prices appear only inside PaywallLedger rows. Love Reading $19 once. Compatibility Report $29 once. Purple Star Pass $14.99 a month, cancel any time.",
+      "Entertainment framing in one plain sentence when a verdict appears."
+    ],
+    "examples": [
+      "root = Screen(\"LOVE QUESTION\", \"Who lasts, and when\", [v, e])\nv = VerdictCard(\"SPOUSE PALACE VERDICT\", \"Tan Lang in the Spouse Palace sets the terms.\", \"Traditional reading for reflection and entertainment.\")\ne = EvidenceLine(\"Spouse Palace 夫妻宮 at 亥: Tan Lang 貪狼, Prosperous brightness, Hua Lu.\")"
+    ]
+  }
+}

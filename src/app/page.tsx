@@ -1,0 +1,476 @@
+"use client";
+
+// Purple Star Astrology, Burn The Chat Application entry.
+// The screen is the answer. Birth input by tapping, then every question
+// streams back as OpenUI Lang and renders as interface while it arrives.
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Renderer, type ActionEvent, type ParseResult } from "@openuidev/react-lang";
+import { library } from "@/lib/ziwei-library";
+import { parseAdapterSource, summarizeParseResult, type OpenUIAdapterSource } from "@/lib/inspector";
+import type { BirthInput } from "@/lib/chart";
+import type { Intent } from "@/lib/compose";
+import { DOUBLE_HOURS } from "@/lib/double-hours";
+
+const CITIES = [
+  { name: "Jakarta", longitude: 106.8456, utc: 420 },
+  { name: "Singapore", longitude: 103.8198, utc: 480 },
+  { name: "Taipei", longitude: 121.5654, utc: 480 },
+  { name: "Beijing", longitude: 116.4074, utc: 480 },
+  { name: "Mumbai", longitude: 72.8777, utc: 330 },
+  { name: "London", longitude: -0.1276, utc: 0 },
+  { name: "New York", longitude: -74.006, utc: -300 },
+  { name: "Los Angeles", longitude: -118.2437, utc: -480 },
+  { name: "São Paulo", longitude: -46.6333, utc: -180 },
+  { name: "Sydney", longitude: 151.2093, utc: 600 },
+];
+
+const SOURCE_LABELS: Record<OpenUIAdapterSource, string> = {
+  pending: "Adapter pending",
+  "gateway-autofix": "OpenUI Gateway Autofix",
+  gateway: "Live OpenUI Gateway",
+  local: "Local deterministic adapter",
+  unknown: "Unreported adapter",
+};
+
+const EXAMPLE: BirthInput = {
+  name: "Example chart", year: 1996, month: 6, day: 15,
+  clockHour: 10, clockMinute: 30, longitude: 106.8456,
+  utcOffsetMinutes: 420, city: "Jakarta", gender: "female",
+};
+const EXAMPLE_PARTNER: BirthInput = {
+  name: "Partner example", year: 1995, month: 8, day: 9,
+  clockHour: 14, clockMinute: 0, longitude: 106.8456,
+  utcOffsetMinutes: 420, city: "Jakarta", gender: "male",
+};
+
+const ASK_PROMPTS = [
+  "Career shift this year",
+  "Where wealth builds",
+  "Why patterns repeat",
+  "What does this year activate?",
+] as const;
+
+function localTargetDate(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+export default function Page() {
+  const [birth, setBirth] = useState<BirthInput>(EXAMPLE);
+  const [partner, setPartner] = useState<BirthInput>(EXAMPLE_PARTNER);
+  const [lang, setLang] = useState("");
+  const [streaming, setStreaming] = useState(true);
+  const [showLang, setShowLang] = useState(false);
+  const [adapterSource, setAdapterSource] = useState<OpenUIAdapterSource>("pending");
+  const [adapterModel, setAdapterModel] = useState("");
+  const [telemetry, setTelemetry] = useState(() => summarizeParseResult(null));
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [activeQ, setActiveQ] = useState("chart");
+  const [question, setQuestion] = useState("");
+  const answerRef = useRef<HTMLDivElement>(null);
+  const stepHeadRef = useRef<HTMLHeadingElement>(null);
+  const stepMounted = useRef(false);
+  const [step, setStep] = useState(0);
+  const [date, setDate] = useState("1996-06-15");
+  const [partnerDate, setPartnerDate] = useState("1995-08-09");
+  const [cityQuery, setCityQuery] = useState("");
+  const [cityStatus, setCityStatus] = useState("");
+  const [cityBusy, setCityBusy] = useState(false);
+  // Saved people live in localStorage, an external store. Reading through
+  // useSyncExternalStore keeps server and first client render identical.
+  const savedRaw = useSyncExternalStore(
+    (onChange) => { window.addEventListener("storage", onChange); return () => window.removeEventListener("storage", onChange); },
+    () => localStorage.getItem("ps-saved") || "[]",
+    () => "[]",
+  );
+  const [savedOverride, setSavedOverride] = useState<BirthInput[] | null>(null);
+  const saved: BirthInput[] = savedOverride ?? (() => { try { return JSON.parse(savedRaw) as BirthInput[]; } catch { return []; } })();
+  const setSaved = setSavedOverride;
+  const abortRef = useRef<AbortController | null>(null);
+  const updateAdapter = useCallback((headers: Headers) => {
+    setAdapterSource(parseAdapterSource(headers.get("x-openui-source")));
+    setAdapterModel(headers.get("x-openui-model") || "unreported");
+  }, []);
+  const onParseResult = useCallback((result: ParseResult | null) => {
+    setTelemetry(summarizeParseResult(result));
+  }, []);
+
+  const ask = useCallback(async (intent: Intent, arg = "", b: BirthInput = birth, other?: BirthInput, focusAnswer = true) => {
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    setError("");
+    setNotice("");
+    setActiveQ(intent);
+    setLang("");
+    setStreaming(true);
+    setAdapterSource("pending");
+    setAdapterModel("");
+    setTelemetry(summarizeParseResult(null));
+    try {
+      const res = await fetch("/api/answer", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ intent, arg, question: intent === "ask" ? arg : undefined, birth: b, otherBirth: other, targetDate: localTargetDate() }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok || !res.body) {
+        const j = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(j.error || `request failed (${res.status})`);
+      }
+      updateAdapter(res.headers);
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let acc = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        acc += decoder.decode(value, { stream: true });
+        setLang(acc);
+      }
+    } catch (err) {
+      if ((err as Error).name !== "AbortError") {
+        setError(err instanceof Error ? err.message : "Something failed. Check the birth inputs and try again.");
+      }
+    } finally {
+      setStreaming(false);
+      if (focusAnswer && !ctrl.signal.aborted) {
+        // The tapped cell or button may have unmounted with the old screen.
+        // Land focus on the new screen heading instead of losing it to body.
+        requestAnimationFrame(() => {
+          answerRef.current?.querySelector<HTMLElement>(".screen-title")?.focus();
+        });
+      }
+    }
+  }, [birth, updateAdapter]);
+
+  // First screen streams the computed example chart at once. No empty state,
+  // no logo intro. A judge sees the register grid inside three seconds.
+  useEffect(() => {
+    // Initial load only. State updates happen in async stream callbacks,
+    // which is what effects are for. User-triggered asks go through ask().
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    fetch("/api/answer", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ intent: "chart", arg: "", birth: EXAMPLE, targetDate: localTargetDate() }),
+      signal: ctrl.signal,
+    }).then(async (res) => {
+      if (!res.ok || !res.body) throw new Error(`request failed (${res.status})`);
+      updateAdapter(res.headers);
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let acc = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done || ctrl.signal.aborted || abortRef.current !== ctrl) break;
+        acc += decoder.decode(value, { stream: true });
+        setLang(acc);
+      }
+    }).catch((err: Error) => {
+      if (err.name !== "AbortError") setError(err.message || "Something failed. Check the birth inputs and try again.");
+    }).finally(() => { if (!ctrl.signal.aborted) setStreaming(false); });
+    return () => ctrl.abort();
+  }, [updateAdapter]);
+
+  const onAction = useCallback((event: ActionEvent) => {
+    const arg = typeof event.params.arg === "string" ? event.params.arg : "";
+    if (event.type === "palace") void ask("palace", arg);
+    if (event.type === "month" && typeof event.params.month === "string") void ask("month", event.params.month);
+    if (event.type === "decade" && typeof event.params.ages === "string") void ask("decade", event.params.ages);
+    if (event.type === "hour" && typeof event.params.hour === "number" && DOUBLE_HOURS.some((block) => block.hour === event.params.hour)) {
+      const next = { ...birth, clockHour: event.params.hour as number, clockMinute: 0, timeUnknown: true };
+      setBirth(next);
+      void ask("chart", "", next);
+    }
+    if (event.type === "copied") setNotice("Verdict copied. Paste it anywhere.");
+    if (event.type === "copy-failed") setNotice("The browser blocked copying. Screenshot the verdict card instead.");
+    if (event.type.startsWith("buy-")) {
+      setNotice("Checkout opens on Whop at launch. This build shows the free tier and the honest prices. Nothing charges here.");
+    }
+  }, [ask, birth]);
+
+  useEffect(() => {
+    if (!stepMounted.current) { stepMounted.current = true; return; }
+    stepHeadRef.current?.focus();
+  }, [step]);
+
+  // Any birth city, looked up server-side through Monid. The ten built-in
+  // cities stay as the offline fallback; a failed lookup keeps the city
+  // already chosen and says so, instead of guessing a longitude.
+  const lookupCity = async () => {
+    const query = cityQuery.trim();
+    if (query.length < 2 || cityBusy) return;
+    setCityBusy(true);
+    setCityStatus(`Looking up ${query}…`);
+    try {
+      const res = await fetch("/api/geocode", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ city: query, birthDate: date }),
+      });
+      const j = (await res.json().catch(() => ({}))) as {
+        ok?: boolean; reason?: string; city?: string;
+        longitude?: number; utcOffsetMinutes?: number;
+      };
+      if (j.ok && typeof j.longitude === "number" && typeof j.utcOffsetMinutes === "number") {
+        const name = j.city || query;
+        setBirth((b) => ({ ...b, city: name, longitude: j.longitude as number, utcOffsetMinutes: j.utcOffsetMinutes as number }));
+        setCityStatus(`${name} set. Longitude ${j.longitude.toFixed(2)}°, UTC offset ${j.utcOffsetMinutes >= 0 ? "+" : ""}${(j.utcOffsetMinutes / 60).toFixed(j.utcOffsetMinutes % 60 ? 2 : 0)} hours on your birth date.`);
+      } else if (j.reason === "not-configured") {
+        setCityStatus("City lookup is not switched on in this build yet. Pick the nearest built-in city above.");
+      } else {
+        setCityStatus(`Could not place ${query}. Your current city stays set; try adding the country, or pick the nearest built-in city.`);
+      }
+    } catch {
+      setCityStatus("City lookup failed. Your current city stays set.");
+    } finally {
+      setCityBusy(false);
+    }
+  };
+
+  const applyDate = (value: string, who: "self" | "partner") => {
+    const [y, m, d] = value.split("-").map(Number);
+    if (!y || !m || !d) return;
+    if (who === "self") { setDate(value); setBirth((b) => ({ ...b, year: y, month: m, day: d, name: b.name === "Example chart" ? "Your chart" : b.name })); }
+    else { setPartnerDate(value); setPartner((b) => ({ ...b, year: y, month: m, day: d, name: "Partner" })); }
+  };
+
+  return (
+    <div className="shell">
+      <a className="skip-link" href="#answer">Skip to the answer</a>
+      <header className="masthead">
+        <div className="mast-seal" lang="zh" aria-hidden="true">紫微</div>
+        <div>
+          <h1>Purple Star Astrology</h1>
+          <p>Zi Wei Dou Shu, answered as screens. Tap a palace. Ask about love. Check two charts against each other.</p>
+        </div>
+      </header>
+
+      <nav className="questions" aria-label="Questions">
+        <button type="button" aria-current={activeQ === "chart" ? "true" : undefined} onClick={() => void ask("chart")}>My chart</button>
+        <button type="button" aria-current={activeQ === "today" ? "true" : undefined} onClick={() => void ask("today")}>Today&apos;s almanac</button>
+        <button type="button" aria-current={activeQ === "love" ? "true" : undefined} onClick={() => void ask("love")}>Who lasts, and when?</button>
+        <button type="button" aria-current={activeQ === "compat" ? "true" : undefined} onClick={() => void ask("compat", "", birth, partner)}>Are we compatible?</button>
+        <button type="button" aria-current={activeQ === "timing" ? "true" : undefined} onClick={() => void ask("timing")}>When do things turn?</button>
+        <button type="button" aria-current={activeQ === "paywall" ? "true" : undefined} onClick={() => void ask("paywall")}>Paid readings</button>
+        <button type="button" className="ghost" onClick={() => setShowLang((s) => !s)} aria-pressed={showLang}>
+          {showLang ? "Hide OpenUI Lang" : "Show OpenUI Lang"}
+        </button>
+      </nav>
+
+      <main>
+      <section className="ask-bar" aria-labelledby="ask-heading">
+        <div className="ask-heading-row">
+          <h2 id="ask-heading">Ask your chart</h2>
+          <p id="ask-hint">Career, wealth, love, and timing, answered from your computed placements.</p>
+        </div>
+        <div className="chips ask-chips" role="group" aria-label="Suggested chart questions">
+          {ASK_PROMPTS.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              className="chip"
+              data-testid="ask-chip"
+              aria-pressed={activeQ === "ask" && question === prompt}
+              onClick={() => { setQuestion(prompt); void ask("ask", prompt); }}
+            >{prompt}</button>
+          ))}
+        </div>
+        <form className="ask-form" onSubmit={(event) => {
+          event.preventDefault();
+          const submitted = question.trim();
+          if (submitted) void ask("ask", submitted);
+        }}>
+          <label htmlFor="chart-question">Custom question</label>
+          <div className="ask-input-row">
+            <input
+              id="chart-question"
+              name="question"
+              type="text"
+              value={question}
+              maxLength={240}
+              autoComplete="off"
+              placeholder="Ask about work, money, love, or timing"
+              aria-describedby="ask-hint"
+              data-testid="ask-question-input"
+              onChange={(event) => setQuestion(event.target.value)}
+            />
+            <button type="submit" className="primary" disabled={!question.trim()}>Ask my chart</button>
+          </div>
+        </form>
+      </section>
+      {error ? <p className="error" role="alert">{error}</p> : null}
+      {notice ? <p className="error" role="status">{notice}</p> : null}
+      <p className="stream-state" role="status">
+        {streaming ? "Streaming OpenUI Lang. Components land as lines arrive." : "Answer rendered from OpenUI Lang."}
+      </p>
+
+      <div id="answer" ref={answerRef} tabIndex={-1} aria-busy={streaming}>
+      <Renderer
+        response={lang || null}
+        library={library}
+        isStreaming={streaming}
+        onAction={onAction}
+        onParseResult={onParseResult}
+        onError={(errors) => {
+          if (errors.length) console.warn("OpenUI parse errors", errors);
+        }}
+      />
+      </div>
+
+      {showLang ? (
+        <section className="lang-box" aria-label="OpenUI Lang source">
+          <h2>The Lang behind this screen</h2>
+          <p>The active adapter writes these lines. The Renderer draws each component as its line streams in.</p>
+          <div className="lang-meta" aria-label="OpenUI stream telemetry">
+            <span className="adapter-badge" data-testid="openui-source">{SOURCE_LABELS[adapterSource]} · {adapterSource}</span>
+            <span data-testid="openui-model">Model {adapterModel || "pending"}</span>
+            <span data-testid="openui-statement-count">{telemetry.statements} statements</span>
+            <span data-testid="openui-component-count">{telemetry.components} components</span>
+            <span data-testid="openui-root-status">{telemetry.root ? `${telemetry.root} root parsed` : "Root component pending"}</span>
+            <span className={telemetry.errors ? "lang-errors" : ""} data-testid="openui-parse-errors">{telemetry.errors} parse errors</span>
+          </div>
+          <pre data-testid="openui-raw-lang">{lang}</pre>
+        </section>
+      ) : null}
+
+      <section className="birth" aria-labelledby="birth-heading">
+        <div className="birth-head">
+          <h2 id="birth-heading">Your birth inputs</h2>
+          <span>Step {step + 1} of 3</span>
+        </div>
+        <div className="progress" role="progressbar" aria-label="Birth input progress" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step + 1}><span style={{ width: `${((step + 1) / 3) * 100}%` }} /></div>
+
+        {step === 0 ? (
+          <div className="step">
+            <h3 className="sr-only" ref={stepHeadRef} tabIndex={-1}>Step 1 of 3: birth dates</h3>
+            <label>
+              Birth date
+              <input type="date" value={date} aria-describedby="date-hint" onChange={(e) => applyDate(e.target.value, "self")} />
+            </label>
+            <p className="hint" id="date-hint">The chart runs on the lunar calendar, so the date sets the year stem and the Four Transformations.</p>
+            <label>
+              Partner birth date, for compatibility
+              <input type="date" value={partnerDate} onChange={(e) => applyDate(e.target.value, "partner")} />
+            </label>
+          </div>
+        ) : null}
+
+        {step === 1 ? (
+          <div className="step">
+            <h3 className="sr-only" ref={stepHeadRef} tabIndex={-1}>Step 2 of 3: birth double-hour</h3>
+            <p className="hint" id="hour-hint">Birth time works in double-hours. Pick the two-hour block you were born in. The block decides which palace becomes the Life Palace, so a wrong block moves the whole chart.</p>
+            <div className="chips" role="group" aria-label="Birth double-hour" aria-describedby="hour-hint">
+              {DOUBLE_HOURS.map((d) => (
+                <button
+                  key={d.label} type="button"
+                  className={birth.clockHour === d.hour ? "chip chip-on" : "chip"}
+                  aria-pressed={birth.clockHour === d.hour}
+                  onClick={() => setBirth((b) => ({ ...b, clockHour: d.hour, clockMinute: 0, timeUnknown: false }))}
+                >{d.label}</button>
+              ))}
+              <button
+                type="button"
+                className={birth.clockHour < 0 ? "chip chip-on" : "chip"}
+                aria-pressed={birth.clockHour < 0}
+                onClick={() => {
+                  const next = { ...birth, clockHour: -1, clockMinute: 0, timeUnknown: true };
+                  setBirth(next);
+                  void ask("chart", "", next);
+                }}
+              >I do not know</button>
+            </div>
+            {birth.clockHour < 0 ? (
+              <p className="hint">The chart keeps the unknown-time label while you preview each double-hour. Palace positions stay provisional until a birth time surfaces.</p>
+            ) : null}
+          </div>
+        ) : null}
+
+        {step === 2 ? (
+          <div className="step">
+            <h3 className="sr-only" ref={stepHeadRef} tabIndex={-1}>Step 3 of 3: birth city and gender</h3>
+            <label>
+              Birth city
+              <select
+                value={birth.city}
+                aria-describedby="city-hint"
+                onChange={(e) => {
+                  const c = CITIES.find((x) => x.name === e.target.value)!;
+                  setBirth((b) => ({ ...b, city: c.name, longitude: c.longitude, utcOffsetMinutes: c.utc }));
+                }}
+              >
+                {CITIES.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+                {CITIES.some((c) => c.name === birth.city) ? null : (
+                  <option value={birth.city}>{birth.city}</option>
+                )}
+              </select>
+            </label>
+            <p className="hint" id="city-hint">City longitude corrects clock time to true solar time. Near a double-hour edge, this correction can move the Life Palace.</p>
+            <label>
+              Or any other birth city
+              <span className="city-lookup">
+                <input
+                  type="text"
+                  value={cityQuery}
+                  placeholder="Surabaya, Indonesia"
+                  aria-describedby="city-lookup-hint"
+                  onChange={(e) => setCityQuery(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void lookupCity(); } }}
+                />
+                <button type="button" className="chip" disabled={cityBusy} onClick={() => void lookupCity()}>
+                  {cityBusy ? "Looking up…" : "Look up city"}
+                </button>
+              </span>
+            </label>
+            <p className="hint" id="city-lookup-hint">Looked up through Monid: longitude and the UTC offset in force on your birth date, so the solar correction uses your real city, not the nearest of ten.</p>
+            {cityStatus ? <p className="hint" role="status">{cityStatus}</p> : null}
+            <div className="chips" role="group" aria-label="Gender for decade direction" aria-describedby="gender-hint">
+              {(["female", "male"] as const).map((g) => (
+                <button
+                  key={g} type="button"
+                  className={birth.gender === g ? "chip chip-on" : "chip"}
+                  aria-pressed={birth.gender === g}
+                  onClick={() => setBirth((b) => ({ ...b, gender: g }))}
+                >{g}</button>
+              ))}
+            </div>
+            <p className="hint" id="gender-hint">Gender sets the direction decades travel through the palaces. The tradition requires it, so the form asks.</p>
+          </div>
+        ) : null}
+
+        {saved.length ? (
+          <div className="chips" role="group" aria-label="Saved people">
+            {saved.map((person, i) => (
+              <button key={i} type="button" className="chip" aria-label={`Load the saved chart for ${person.name}, born ${person.year}-${String(person.month).padStart(2, "0")}-${String(person.day).padStart(2, "0")}`} onClick={() => { setBirth(person); void ask("chart", "", person); }}>
+                {person.name} · {person.year}-{String(person.month).padStart(2, "0")}-{String(person.day).padStart(2, "0")}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <div className="birth-actions">
+          {step > 0 ? <button type="button" className="ghost" onClick={() => setStep(step - 1)}>Back</button> : <span />}
+          {step < 2 ? (
+            <button type="button" className="primary" onClick={() => setStep(step + 1)}>Continue</button>
+          ) : (
+            <span className="birth-final">
+              <button type="button" className="ghost" onClick={() => {
+                const next = [...saved.filter((x) => JSON.stringify(x) !== JSON.stringify(birth)), birth].slice(-6);
+                setSaved(next); localStorage.setItem("ps-saved", JSON.stringify(next));
+              }}>Save this person</button>
+              <button type="button" className="primary" onClick={() => void ask("chart")}>Build my chart</button>
+            </span>
+          )}
+        </div>
+      </section>
+      </main>
+
+      <footer className="foot">
+        <p>Chart engine: Renhuai123/ziwei-doushu, MIT. Interpretation dataset CC BY 4.0 where used. Ni Haixia quotations stay out of the paid product. Traditional reading for reflection and entertainment.</p>
+        <p>Free chart, Life Palace open, Spouse teaser. Love Reading $19, Compatibility $29, Pass $14.99 a month on Whop at launch.</p>
+      </footer>
+    </div>
+  );
+}

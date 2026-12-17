@@ -1,0 +1,69 @@
+# Purple Star Astrology
+
+Purple Star Astrology turns Zi Wei Dou Shu birth data into interactive OpenUI screens. A deterministic chart engine calculates the twelve palaces, stars, transformations, and timing cycles. Each interpretive claim cites the computed chart facts behind it.
+
+Traditional astrology is presented for reflection and entertainment. It is not medical, financial, or guaranteed advice.
+
+## What the app does
+
+- Shows a twelve-palace birth chart with true-solar-time correction.
+- Answers focused chart questions with dedicated screens, without a chat thread.
+- Provides a daily almanac, monthly timing, decade drill-downs, love readings, and two-chart compatibility.
+- Supports unknown birth times with an interactive double-hour comparison.
+- Labels example inputs, local responses, provisional readings, and paid-readiness boundaries.
+
+Nothing charges in this build. Saved people stay in the browser's local storage.
+
+## Run locally
+
+Requirements: Node.js 22 or newer and npm.
+
+```bash
+npm ci
+npm run dev
+```
+
+Open http://localhost:3000. The example chart and built-in cities work without API keys, signup, or provider spend.
+
+For a production build:
+
+```bash
+npm run build
+npm start
+```
+
+Open http://localhost:3000.
+
+## Optional server-only keys
+
+Copy `.env.example` to `.env.local` and fill in either key locally. Real environment files remain ignored. Keep both keys on the server and never expose them through browser code or a `NEXT_PUBLIC_` variable.
+
+- `THESYS_API_KEY` enables OpenUI Gateway and Autofix responses. Without it, the app uses its deterministic local composer and labels the response source as local.
+- `MONID_API_KEY` enables live lookup for additional birth cities. Built-in cities need no key. Without it, an additional-city lookup reports that it is not configured and preserves the selected built-in city rather than guessing coordinates.
+
+Provider use can incur charges under your own provider accounts. No key is required for local chart calculation, local screen composition, or the included tests.
+
+## Tests and checks
+
+```bash
+npm test
+npm run typecheck
+npm run lint
+npm run build
+```
+
+After changing the OpenUI component library, regenerate its component contract:
+
+```bash
+npm run generate
+```
+
+## Credits
+
+- OpenUI packages provide the component model, streaming renderer, and Gateway integration.
+- `iztro` and `lunar-javascript` provide chart and calendar calculations.
+- The vendored chart engine is derived from `Renhuai123/ziwei-doushu`, under its included MIT license.
+- `tz-lookup` assists with historical timezone lookup.
+- IBM Plex fonts are distributed under the SIL Open Font License.
+
+See `THIRD_PARTY_NOTICES.md` and `src/engine/LICENSE` for third-party attribution and license details.
