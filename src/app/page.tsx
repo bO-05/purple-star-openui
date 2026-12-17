@@ -74,6 +74,8 @@ export default function Page() {
   const [step, setStep] = useState(0);
   const [date, setDate] = useState("1996-06-15");
   const [partnerDate, setPartnerDate] = useState("1995-08-09");
+  const [hasPartner, setHasPartner] = useState(false);
+  const [soloPrompt, setSoloPrompt] = useState(false);
   const [cityQuery, setCityQuery] = useState("");
   const [cityStatus, setCityStatus] = useState("");
   const [cityBusy, setCityBusy] = useState(false);
@@ -220,7 +222,7 @@ export default function Page() {
         setBirth((b) => ({ ...b, city: name, longitude: j.longitude as number, utcOffsetMinutes: j.utcOffsetMinutes as number }));
         setCityStatus(`${name} set. Longitude ${j.longitude.toFixed(2)}°, UTC offset ${j.utcOffsetMinutes >= 0 ? "+" : ""}${(j.utcOffsetMinutes / 60).toFixed(j.utcOffsetMinutes % 60 ? 2 : 0)} hours on your birth date.`);
       } else if (j.reason === "not-configured") {
-        setCityStatus("City lookup is not switched on in this build yet. Pick the nearest built-in city above.");
+        setCityStatus("This demo uses the ten built-in cities above. Any-city lookup runs in the full version.");
       } else {
         setCityStatus(`Could not place ${query}. Your current city stays set; try adding the country, or pick the nearest built-in city.`);
       }
@@ -245,98 +247,20 @@ export default function Page() {
         <div className="mast-seal" lang="zh" aria-hidden="true">紫微</div>
         <div>
           <h1>Purple Star Astrology</h1>
-          <p>Zi Wei Dou Shu, answered as screens. Tap a palace. Ask about love. Check two charts against each other.</p>
+          <p>Zi Wei Dou Shu, answered as screens. Start with your birth inputs, then tap a palace or ask your chart. A partner is optional.</p>
         </div>
       </header>
 
-      <nav className="questions" aria-label="Questions">
-        <button type="button" aria-current={activeQ === "chart" ? "true" : undefined} onClick={() => void ask("chart")}>My chart</button>
-        <button type="button" aria-current={activeQ === "today" ? "true" : undefined} onClick={() => void ask("today")}>Today&apos;s almanac</button>
-        <button type="button" aria-current={activeQ === "love" ? "true" : undefined} onClick={() => void ask("love")}>Who lasts, and when?</button>
-        <button type="button" aria-current={activeQ === "compat" ? "true" : undefined} onClick={() => void ask("compat", "", birth, partner)}>Are we compatible?</button>
-        <button type="button" aria-current={activeQ === "timing" ? "true" : undefined} onClick={() => void ask("timing")}>When do things turn?</button>
-        <button type="button" aria-current={activeQ === "paywall" ? "true" : undefined} onClick={() => void ask("paywall")}>Paid readings</button>
-        <button type="button" className="ghost" onClick={() => setShowLang((s) => !s)} aria-pressed={showLang}>
-          {showLang ? "Hide OpenUI Lang" : "Show OpenUI Lang"}
-        </button>
-      </nav>
-
-      <main>
-      <section className="ask-bar" aria-labelledby="ask-heading">
-        <div className="ask-heading-row">
-          <h2 id="ask-heading">Ask your chart</h2>
-          <p id="ask-hint">Career, wealth, love, and timing, answered from your computed placements.</p>
-        </div>
-        <div className="chips ask-chips" role="group" aria-label="Suggested chart questions">
-          {ASK_PROMPTS.map((prompt) => (
-            <button
-              key={prompt}
-              type="button"
-              className="chip"
-              data-testid="ask-chip"
-              aria-pressed={activeQ === "ask" && question === prompt}
-              onClick={() => { setQuestion(prompt); void ask("ask", prompt); }}
-            >{prompt}</button>
-          ))}
-        </div>
-        <form className="ask-form" onSubmit={(event) => {
-          event.preventDefault();
-          const submitted = question.trim();
-          if (submitted) void ask("ask", submitted);
-        }}>
-          <label htmlFor="chart-question">Custom question</label>
-          <div className="ask-input-row">
-            <input
-              id="chart-question"
-              name="question"
-              type="text"
-              value={question}
-              maxLength={240}
-              autoComplete="off"
-              placeholder="Ask about work, money, love, or timing"
-              aria-describedby="ask-hint"
-              data-testid="ask-question-input"
-              onChange={(event) => setQuestion(event.target.value)}
-            />
-            <button type="submit" className="primary" disabled={!question.trim()}>Ask my chart</button>
-          </div>
-        </form>
-      </section>
-      {error ? <p className="error" role="alert">{error}</p> : null}
-      {notice ? <p className="error" role="status">{notice}</p> : null}
-      <p className="stream-state" role="status">
-        {streaming ? "Streaming OpenUI Lang. Components land as lines arrive." : "Answer rendered from OpenUI Lang."}
+      <p className="live-indicator" role="status" data-testid="live-indicator">
+        <span className={adapterSource === "gateway" || adapterSource === "gateway-autofix" ? "live-dot live-on" : "live-dot"} aria-hidden="true" />
+        {adapterSource === "gateway" || adapterSource === "gateway-autofix"
+          ? "Live AI connected. OpenUI Gateway is writing these screens."
+          : adapterSource === "pending"
+            ? "Checking the live AI connection…"
+            : "Demo mode. Screens are built on this device. Live AI is not connected in this build."}
       </p>
 
-      <div id="answer" ref={answerRef} tabIndex={-1} aria-busy={streaming}>
-      <Renderer
-        response={lang || null}
-        library={library}
-        isStreaming={streaming}
-        onAction={onAction}
-        onParseResult={onParseResult}
-        onError={(errors) => {
-          if (errors.length) console.warn("OpenUI parse errors", errors);
-        }}
-      />
-      </div>
-
-      {showLang ? (
-        <section className="lang-box" aria-label="OpenUI Lang source">
-          <h2>The Lang behind this screen</h2>
-          <p>The active adapter writes these lines. The Renderer draws each component as its line streams in.</p>
-          <div className="lang-meta" aria-label="OpenUI stream telemetry">
-            <span className="adapter-badge" data-testid="openui-source">{SOURCE_LABELS[adapterSource]} · {adapterSource}</span>
-            <span data-testid="openui-model">Model {adapterModel || "pending"}</span>
-            <span data-testid="openui-statement-count">{telemetry.statements} statements</span>
-            <span data-testid="openui-component-count">{telemetry.components} components</span>
-            <span data-testid="openui-root-status">{telemetry.root ? `${telemetry.root} root parsed` : "Root component pending"}</span>
-            <span className={telemetry.errors ? "lang-errors" : ""} data-testid="openui-parse-errors">{telemetry.errors} parse errors</span>
-          </div>
-          <pre data-testid="openui-raw-lang">{lang}</pre>
-        </section>
-      ) : null}
-
+      <main>
       <section className="birth" aria-labelledby="birth-heading">
         <div className="birth-head">
           <h2 id="birth-heading">Your birth inputs</h2>
@@ -352,10 +276,17 @@ export default function Page() {
               <input type="date" value={date} aria-describedby="date-hint" onChange={(e) => applyDate(e.target.value, "self")} />
             </label>
             <p className="hint" id="date-hint">The chart runs on the lunar calendar, so the date sets the year stem and the Four Transformations.</p>
-            <label>
-              Partner birth date, for compatibility
-              <input type="date" value={partnerDate} onChange={(e) => applyDate(e.target.value, "partner")} />
-            </label>
+            <div className="chips" role="group" aria-label="Reading for one person or two">
+              <button type="button" className={!hasPartner ? "chip chip-on" : "chip"} aria-pressed={!hasPartner} onClick={() => setHasPartner(false)}>Just me</button>
+              <button type="button" className={hasPartner ? "chip chip-on" : "chip"} aria-pressed={hasPartner} onClick={() => setHasPartner(true)}>Add a partner, optional</button>
+            </div>
+            <p className="hint">Solo is the default. A partner date is only used for the compatibility reading.</p>
+            {hasPartner ? (
+              <label>
+                Partner birth date, for compatibility
+                <input type="date" value={partnerDate} onChange={(e) => applyDate(e.target.value, "partner")} />
+              </label>
+            ) : null}
           </div>
         ) : null}
 
@@ -425,7 +356,7 @@ export default function Page() {
                 </button>
               </span>
             </label>
-            <p className="hint" id="city-lookup-hint">Looked up through Monid: longitude and the UTC offset in force on your birth date, so the solar correction uses your real city, not the nearest of ten.</p>
+            <p className="hint" id="city-lookup-hint">In the full version this looks up any city through Monid, with the UTC offset in force on your birth date. This demo uses the ten built-in cities.</p>
             {cityStatus ? <p className="hint" role="status">{cityStatus}</p> : null}
             <div className="chips" role="group" aria-label="Gender for decade direction" aria-describedby="gender-hint">
               {(["female", "male"] as const).map((g) => (
@@ -465,6 +396,107 @@ export default function Page() {
           )}
         </div>
       </section>
+
+      <nav className="questions" aria-label="Questions">
+        <button type="button" aria-current={activeQ === "chart" ? "true" : undefined} onClick={() => void ask("chart")}>My chart</button>
+        <button type="button" aria-current={activeQ === "today" ? "true" : undefined} onClick={() => void ask("today")}>Today&apos;s almanac</button>
+        <button type="button" aria-current={activeQ === "love" ? "true" : undefined} onClick={() => void ask("love")}>Who lasts, and when?</button>
+        <button type="button" aria-current={activeQ === "compat" ? "true" : undefined} onClick={() => { if (hasPartner) { setSoloPrompt(false); void ask("compat", "", birth, partner); } else setSoloPrompt(true); }}>Are we compatible?</button>
+        <button type="button" aria-current={activeQ === "timing" ? "true" : undefined} onClick={() => void ask("timing")}>When do things turn?</button>
+        <button type="button" aria-current={activeQ === "paywall" ? "true" : undefined} onClick={() => void ask("paywall")}>Paid readings</button>
+        <button type="button" className="ghost" onClick={() => setShowLang((s) => !s)} aria-pressed={showLang}>
+          {showLang ? "Hide OpenUI Lang" : "Show OpenUI Lang"}
+        </button>
+      </nav>
+
+      <section className="ask-bar" aria-labelledby="ask-heading">
+        <div className="ask-heading-row">
+          <h2 id="ask-heading">Ask your chart</h2>
+          <p id="ask-hint">Career, wealth, love, and timing, answered from your computed placements.</p>
+        </div>
+        <div className="chips ask-chips" role="group" aria-label="Suggested chart questions">
+          {ASK_PROMPTS.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              className="chip"
+              data-testid="ask-chip"
+              aria-pressed={activeQ === "ask" && question === prompt}
+              onClick={() => { setQuestion(prompt); void ask("ask", prompt); }}
+            >{prompt}</button>
+          ))}
+        </div>
+        <form className="ask-form" onSubmit={(event) => {
+          event.preventDefault();
+          const submitted = question.trim();
+          if (submitted) void ask("ask", submitted);
+        }}>
+          <label htmlFor="chart-question">Custom question</label>
+          <div className="ask-input-row">
+            <input
+              id="chart-question"
+              name="question"
+              type="text"
+              value={question}
+              maxLength={240}
+              autoComplete="off"
+              placeholder="Ask about work, money, love, or timing"
+              aria-describedby="ask-hint"
+              data-testid="ask-question-input"
+              onChange={(event) => setQuestion(event.target.value)}
+            />
+            <button type="submit" className="primary" disabled={!question.trim()}>Ask my chart</button>
+          </div>
+        </form>
+      </section>
+      {soloPrompt && !hasPartner ? (
+        <section className="solo-panel" aria-labelledby="solo-heading">
+          <h2 id="solo-heading">No partner? Your chart still answers.</h2>
+          <p>Compatibility needs two charts. Everything else reads yours alone. Pick a solo reading, or add a partner if you have one.</p>
+          <div className="chips" role="group" aria-label="Solo readings">
+            <button type="button" className="chip" onClick={() => { setSoloPrompt(false); void ask("chart"); }}>My chart</button>
+            <button type="button" className="chip" onClick={() => { setSoloPrompt(false); void ask("timing"); }}>Timing</button>
+            <button type="button" className="chip" onClick={() => { setSoloPrompt(false); void ask("ask", "Career shift this year"); }}>Career</button>
+            <button type="button" className="chip" onClick={() => { setSoloPrompt(false); void ask("ask", "Health and energy this year"); }}>Health</button>
+            <button type="button" className="chip" onClick={() => { setHasPartner(true); setSoloPrompt(false); setStep(0); }}>Add a partner</button>
+          </div>
+        </section>
+      ) : null}
+      {error ? <p className="error" role="alert">{error}</p> : null}
+      {notice ? <p className="error" role="status">{notice}</p> : null}
+      <p className="stream-state" role="status">
+        {streaming ? "Streaming OpenUI Lang. Components land as lines arrive." : "Answer rendered from OpenUI Lang."}
+      </p>
+
+      <div id="answer" ref={answerRef} tabIndex={-1} aria-busy={streaming}>
+      <Renderer
+        response={lang || null}
+        library={library}
+        isStreaming={streaming}
+        onAction={onAction}
+        onParseResult={onParseResult}
+        onError={(errors) => {
+          if (errors.length) console.warn("OpenUI parse errors", errors);
+        }}
+      />
+      </div>
+
+      {showLang ? (
+        <section className="lang-box" aria-label="OpenUI Lang source">
+          <h2>The Lang behind this screen</h2>
+          <p>The active adapter writes these lines. The Renderer draws each component as its line streams in.</p>
+          <div className="lang-meta" aria-label="OpenUI stream telemetry">
+            <span className="adapter-badge" data-testid="openui-source">{SOURCE_LABELS[adapterSource]} · {adapterSource}</span>
+            <span data-testid="openui-model">Model {adapterModel || "pending"}</span>
+            <span data-testid="openui-statement-count">{telemetry.statements} statements</span>
+            <span data-testid="openui-component-count">{telemetry.components} components</span>
+            <span data-testid="openui-root-status">{telemetry.root ? `${telemetry.root} root parsed` : "Root component pending"}</span>
+            <span className={telemetry.errors ? "lang-errors" : ""} data-testid="openui-parse-errors">{telemetry.errors} parse errors</span>
+          </div>
+          <pre data-testid="openui-raw-lang">{lang}</pre>
+        </section>
+      ) : null}
+
       </main>
 
       <footer className="foot">

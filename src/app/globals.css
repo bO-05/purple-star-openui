@@ -320,3 +320,19 @@ a:focus-visible, [tabindex="-1"]:focus-visible {
 }
 
 .birth-final { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.live-indicator {
+  display: flex; align-items: center; gap: 10px; min-height: 48px;
+  padding: 10px 14px; margin: 14px 0 4px;
+  border: 1px solid var(--hairline); border-radius: 2px;
+  font-family: "IBM Plex Mono", monospace; font-size: 13px; color: var(--ink);
+}
+.live-dot {
+  flex: none; width: 10px; height: 10px; border-radius: 50%;
+  border: 1.5px solid var(--ink-2); background: transparent;
+}
+.live-dot.live-on { background: var(--seal); border-color: var(--seal); }
+.solo-panel { border: 1px solid var(--ink); padding: 16px; margin: 12px 0 4px; }
+.solo-panel h2 { font-size: 20px; margin-bottom: 6px; }
+.solo-panel p { color: var(--ink-2); max-width: 58ch; margin-bottom: 12px; }
+.solo-panel .chip { min-height: 48px; }
