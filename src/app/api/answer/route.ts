@@ -7,7 +7,7 @@ import { composeLang, type Intent } from "@/lib/compose";
 import { chatCompletionContent, gatewayChunks, gatewayContent } from "@/lib/gateway-stream";
 import { AskRateLimiter, cleanOpenUiLang, clientIp, isValidLang, resolveAskProvider, type AskProvider } from "@/lib/llm-provider";
 import { questionYear } from "@/lib/reading";
-import { generateSystemPrompt, type LibraryJSONSchema, type LibrarySpec } from "@openuidev/lang-core";
+import { createParser, generateSystemPrompt, type LibraryJSONSchema, type LibrarySpec } from "@openuidev/lang-core";
 import { OpenUIClient, type ChatAutofix } from "@openuidev/server";
 import spec from "@/generated/spec.json";
 
@@ -27,6 +27,20 @@ interface AnswerRequest {
 }
 
 const LOCAL_MODEL = "local-deterministic";
+// Model Lang must parse clean against the real library schema before it
+// reaches a user: a malformed RankedRow rendered an empty "Favoured allies"
+// heading with 2 parse errors (QA 2026-12-19). Parse failure falls back to
+// the local answer instead of a half-broken screen.
+const langParser = createParser(librarySpec.schema, librarySpec.root);
+function parsesClean(lang: string): boolean {
+  if (!isValidLang(lang)) return false;
+  try {
+    const result = langParser.parse(lang);
+    return Boolean(result.root) && result.meta.errors.length === 0 && result.meta.unresolved.length === 0;
+  } catch {
+    return false;
+  }
+}
 const BASE_HEADERS = { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" };
 
 function requestedQuestion(req: AnswerRequest): string {
@@ -123,7 +137,7 @@ async function modelStream(req: AnswerRequest, facts: unknown, provider: AskProv
       return { reason: err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError") ? "timeout" : "network" };
     }
     const content = cleanOpenUiLang(raw);
-    return isValidLang(content) ? { response: bufferedResponse(content, model, provider.name) } : { reason: "invalid-lang" };
+    return parsesClean(content) ? { response: bufferedResponse(content, model, provider.name) } : { reason: "invalid-lang" };
   }
 
   const [autofixBody, directBody] = res.body.tee();
@@ -135,7 +149,7 @@ async function modelStream(req: AnswerRequest, facts: unknown, provider: AskProv
     const result = await fixed.result;
     const raw = result?.content ?? streamed;
     const content = cleanOpenUiLang(raw);
-    if (isValidLang(content)) {
+    if (parsesClean(content)) {
       void directBody.cancel().catch(() => undefined);
       return { response: bufferedResponse(content, model) };
     }
