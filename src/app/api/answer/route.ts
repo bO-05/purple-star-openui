@@ -40,21 +40,8 @@ function adapterHeaders(source: Source, model: string, fallbackReason?: Fallback
 }
 
 function streamLocal(lang: string, fallbackReason: FallbackReason = "not-ask"): Response {
-  const lines = lang.split("\n").filter(Boolean);
-  const encoder = new TextEncoder();
-  let cancelled = false;
-  const stream = new ReadableStream({
-    async start(controller) {
-      for (let i = 0; i < lines.length; i += 6) {
-        if (cancelled) return;
-        controller.enqueue(encoder.encode(lines.slice(i, i + 6).join("\n") + "\n"));
-        await new Promise((resolve) => setTimeout(resolve, 8));
-      }
-      controller.close();
-    },
-    cancel() { cancelled = true; },
-  });
-  return new Response(stream, { headers: adapterHeaders("local", LOCAL_MODEL, fallbackReason) });
+  // One enqueue: artificial per-line delays added ~100ms to every tap.
+  return new Response(lang, { headers: adapterHeaders("local", LOCAL_MODEL, fallbackReason) });
 }
 
 function bufferedResponse(lang: string, model: string, source: Source = "gateway-autofix"): Response {
@@ -163,11 +150,19 @@ const askLimiter = new AskRateLimiter(Number(process.env.ASK_RATE_LIMIT_PER_MIN)
 
 // Same birth inputs tap many screens; chart computation is the slow part.
 const chartCache = new Map<string, ReturnType<typeof computeChart>>();
-function cachedChart(birth: BirthInput, targetDate?: string) {
-  const key = JSON.stringify([birth, targetDate ?? ""]);
+// Only today/ask read daily transits; only timing/month/love/ask read monthly.
+function needsFor(intent: Intent) {
+  return {
+    daily: intent === "today" || intent === "ask",
+    monthly: intent === "timing" || intent === "month" || intent === "love" || intent === "ask",
+  };
+}
+function cachedChart(birth: BirthInput, targetDate: string | undefined, intent: Intent) {
+  const needs = needsFor(intent);
+  const key = JSON.stringify([birth, targetDate ?? "", needs.daily, needs.monthly]);
   const hit = chartCache.get(key);
   if (hit) return hit;
-  const chart = computeChart(birth, targetDate);
+  const chart = computeChart(birth, targetDate, needs);
   if (chartCache.size > 64) chartCache.clear();
   chartCache.set(key, chart);
   return chart;
@@ -189,8 +184,8 @@ export async function POST(req: Request) {
     return Response.json({ error: "question is required for ask" }, { status: 400 });
   }
   try {
-    const chart = cachedChart(birth, body.targetDate);
-    const other = body.otherBirth ? cachedChart(body.otherBirth, body.targetDate) : undefined;
+    const chart = cachedChart(birth, body.targetDate, intent);
+    const other = body.otherBirth ? cachedChart(body.otherBirth, body.targetDate, "chart") : undefined;
     // Direct manipulation must preserve the exact selected transit and provisional-time controls.
     // Tapped screens are computed facts: compose locally, instantly, with
     // exact action labels. Gateway latency (measured 3.6-11.8s buffered)
@@ -206,7 +201,13 @@ export async function POST(req: Request) {
         // Nebius base flavor is about 70 tok/s; 12s killed valid Lang mid-stream.
         const timeout = AbortSignal.timeout(provider.name === "gateway" ? 12000 : 30000);
         const signal = req.signal ? AbortSignal.any([req.signal, timeout]) : timeout;
-        const result = await modelStream(body, { chart, other }, provider, signal).catch(() => ({ reason: "network" as const }));
+        const slim = (c: typeof chart) => ({
+          name: c.name, birthLine: c.birthLine, bureau: c.bureau, age: c.age, targetDate: c.targetDate,
+          palaces: c.palaces.map((p) => ({ name: p.name, zh: p.zh, branchZh: p.branchZh, isLife: p.isLife, isCurrentDecade: p.isCurrentDecade, major: p.major, borrowedFrom: p.borrowedFrom })),
+          decades: c.decades,
+          daily: c.dailyAlmanac?.daily, monthlyNow: c.monthlyHoroscopes[Number(c.targetDate.slice(5, 7)) - 1],
+        });
+        const result = await modelStream(body, { chart: slim(chart), other: other ? slim(other) : undefined }, provider, signal).catch(() => ({ reason: "network" as const }));
         if ("response" in result) return result.response;
         fallbackReason = result.reason;
       }

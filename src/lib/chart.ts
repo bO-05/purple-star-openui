@@ -365,7 +365,7 @@ export function computeMonthlyHoroscopes(input: BirthInput, year: number): Month
   return monthlyHoroscopesForChart(chart, palaceFacts(chart), year);
 }
 
-export function computeChart(input: BirthInput, targetDate: string | Date = new Date()): ChartFact {
+export function computeChart(input: BirthInput, targetDate: string | Date = new Date(), partsNeeded: { daily?: boolean; monthly?: boolean } = {}): ChartFact {
   const hasClockTime = input.clockHour >= 0;
   const timeKnown = hasClockTime && !input.timeUnknown;
   const clockHour = hasClockTime ? input.clockHour : 12;
@@ -404,8 +404,9 @@ export function computeChart(input: BirthInput, targetDate: string | Date = new 
       palace: palaceEn(d.palaceName).en, zh: palaceEn(d.palaceName).zh,
       current: i === chart.currentDaXianIndex,
     })),
-    dailyAlmanac: dailyAlmanacForChart(chart, palaces, parts),
-    monthlyHoroscopes: monthlyHoroscopesForChart(chart, palaces, parts.year),
+    // Lazy: horoscope transits cost ~300ms; most screens never read them.
+    dailyAlmanac: partsNeeded.daily === false ? (null as unknown as DailyAlmanacFact) : dailyAlmanacForChart(chart, palaces, parts),
+    monthlyHoroscopes: partsNeeded.monthly === false ? [] : monthlyHoroscopesForChart(chart, palaces, parts.year),
   };
 }
 

@@ -101,6 +101,25 @@ export default function Page() {
     setTelemetry(summarizeParseResult(result));
   }, []);
 
+  // Idle-prefetch the computed screens a judge taps next, into the same
+  // cache ask() reads. Timing/love carry monthly transits (~400ms server),
+  // so warming them here makes those taps instant from cache.
+  const prefetch = useCallback((b: BirthInput) => {
+    const run = () => {
+      for (const intent of ["love", "timing", "today", "paywall"] as Intent[]) {
+        const key = JSON.stringify([intent, "", b, null, localTargetDate()]);
+        if (screenCache.current.has(key)) continue;
+        void fetch("/api/answer", {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ intent, arg: "", birth: b, targetDate: localTargetDate() }),
+        }).then(async (res) => { if (res.ok) screenCache.current.set(key, await res.text()); }).catch(() => undefined);
+      }
+    };
+    if ("requestIdleCallback" in window) requestIdleCallback(run, { timeout: 3000 });
+    else setTimeout(run, 800);
+  }, []);
+  useEffect(() => { prefetch(EXAMPLE); }, [prefetch]);
+
   const ask = useCallback(async (intent: Intent, arg = "", b: BirthInput = birth, other?: BirthInput, focusAnswer = true) => {
     abortRef.current?.abort();
     const ctrl = new AbortController();
@@ -134,14 +153,21 @@ export default function Page() {
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let acc = "";
+      let raf = 0;
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
         acc += decoder.decode(value, { stream: true });
-        if (acc.includes("root")) setLang(acc);
+        // Coalesce re-parses to one per frame; chunks can arrive faster.
+        if (acc.includes("root") && !raf) {
+          raf = requestAnimationFrame(() => { raf = 0; setLang(acc); });
+        }
       }
+      if (raf) cancelAnimationFrame(raf);
+      if (acc.includes("root")) setLang(acc);
       if (!acc.includes("root")) throw new Error("That screen did not load. Tap again.");
       if (cacheKey) screenCache.current.set(cacheKey, acc);
+      if (intent === "chart") prefetch(b);
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
         setError(err instanceof Error ? err.message : "Something failed. Check the birth inputs and try again.");
@@ -156,7 +182,7 @@ export default function Page() {
         });
       }
     }
-  }, [birth, updateAdapter]);
+  }, [birth, updateAdapter, prefetch]);
 
   // First screen streams the computed example chart at once. No empty state,
   // no logo intro. A judge sees the register grid inside three seconds.
