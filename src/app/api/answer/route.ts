@@ -214,8 +214,8 @@ export async function POST(req: Request) {
           return {
             name: c.name, bureau: c.bureau, age: c.age, targetDate: c.targetDate,
             palaces: c.palaces.map((p) => ({
-              name: p.name, branchZh: p.branchZh, isLife: p.isLife, isCurrentDecade: p.isCurrentDecade,
-              major: p.major.map((s) => ({ name: s.name, brightness: s.brightness, ...(s.siHua ? { siHua: s.siHua } : {}) })),
+              name: p.name, zh: p.zh, branchZh: p.branchZh, isLife: p.isLife, isCurrentDecade: p.isCurrentDecade,
+              major: p.major.map((s) => ({ name: s.name, zh: s.zh, brightness: s.brightness, ...(s.siHua ? { siHua: s.siHua } : {}) })),
               ...(p.borrowedFrom ? { borrowedFrom: p.borrowedFrom } : {}),
             })),
             decades: c.decades.slice(Math.max(0, cur - 1), cur + 2),
