@@ -1,6 +1,6 @@
 import type { ParseResult } from "@openuidev/react-lang";
 
-export type OpenUIAdapterSource = "pending" | "gateway-autofix" | "gateway" | "local" | "unknown";
+export type OpenUIAdapterSource = "pending" | "gateway-autofix" | "gateway" | "nebius" | "mistral" | "local" | "unknown";
 
 export interface InspectorTelemetry {
   statements: number;
@@ -29,6 +29,6 @@ export function summarizeParseResult(result: ParseResult | null): InspectorTelem
 }
 
 export function parseAdapterSource(value: string | null): OpenUIAdapterSource {
-  if (value === "gateway-autofix" || value === "gateway" || value === "local") return value;
+  if (value === "gateway-autofix" || value === "gateway" || value === "nebius" || value === "mistral" || value === "local") return value;
   return value ? "unknown" : "pending";
 }

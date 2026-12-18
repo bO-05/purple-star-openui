@@ -332,7 +332,8 @@ let asyncTestsPassed = false;
   console.log("early Ask wiring ok: initial chart and both submission controls share cancellation");
   console.log("native action source ok: no custom events, Renderer action and parse callbacks");
 
-  const { summarizeParseResult } = await import("../src/lib/inspector");
+  const { summarizeParseResult, parseAdapterSource } = await import("../src/lib/inspector");
+  assert.equal(parseAdapterSource("nebius"), "nebius", "inspector recognises Nebius source for honest indicator");
   const chartTelemetry = summarizeParseResult(parser.parse(composeLang("chart", chart, "")));
   const paywallTelemetry = summarizeParseResult(parser.parse(composeLang("paywall", chart, "")));
   assert.ok(chartTelemetry.statements > 0 && chartTelemetry.components > 1, "chart inspector counts live statements and components");
@@ -391,6 +392,7 @@ let asyncTestsPassed = false;
     const localAskLang = await localAsk.text();
     assert.equal(localAsk.status, 200, "unconfigured ask status");
     assert.equal(localAsk.headers.get("x-openui-source"), "local", "unconfigured ask uses the honest local adapter");
+    assert.equal(localAsk.headers.get("x-openui-fallback-reason"), "no-key", "fallback reason header names no-key without secrets");
     assert.ok(localAskLang.includes("ASK YOUR CHART · WEALTH"), "ask route passes the custom question to the topic composer");
     assert.deepEqual(parser.parse(localAskLang).meta.errors, [], "local ask route emits valid OpenUI Lang");
 

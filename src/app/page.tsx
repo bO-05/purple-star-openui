@@ -28,6 +28,8 @@ const SOURCE_LABELS: Record<OpenUIAdapterSource, string> = {
   pending: "Adapter pending",
   "gateway-autofix": "OpenUI Gateway Autofix",
   gateway: "Live OpenUI Gateway",
+  nebius: "Live Nebius",
+  mistral: "Live Mistral",
   local: "Local deterministic adapter",
   unknown: "Unreported adapter",
 };
@@ -63,7 +65,6 @@ export default function Page() {
   const [showLang, setShowLang] = useState(false);
   const [adapterSource, setAdapterSource] = useState<OpenUIAdapterSource>("pending");
   const [adapterModel, setAdapterModel] = useState("");
-  const [gatewayLive, setGatewayLive] = useState(false);
   const [telemetry, setTelemetry] = useState(() => summarizeParseResult(null));
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -95,7 +96,6 @@ export default function Page() {
   const updateAdapter = useCallback((headers: Headers) => {
     setAdapterSource(parseAdapterSource(headers.get("x-openui-source")));
     setAdapterModel(headers.get("x-openui-model") || "unreported");
-    setGatewayLive(headers.get("x-openui-gateway") === "configured");
   }, []);
   const onParseResult = useCallback((result: ParseResult | null) => {
     setTelemetry(summarizeParseResult(result));
@@ -266,14 +266,16 @@ export default function Page() {
       </header>
 
       <p className="live-indicator" role="status" data-testid="live-indicator">
-        <span className={gatewayLive || adapterSource === "gateway" || adapterSource === "gateway-autofix" ? "live-dot live-on" : "live-dot"} aria-hidden="true" />
+        <span className={adapterSource === "gateway" || adapterSource === "gateway-autofix" || adapterSource === "nebius" || adapterSource === "mistral" ? "live-dot live-on" : "live-dot"} aria-hidden="true" />
         {adapterSource === "gateway" || adapterSource === "gateway-autofix"
           ? "Live AI connected. OpenUI Gateway wrote this screen."
-          : gatewayLive
-            ? "Live AI connected for Ask. Chart screens compute instantly from your birth inputs."
-            : adapterSource === "pending"
-              ? "Checking the live AI connection…"
-              : "Demo mode. Screens are built on this device. Live AI is not connected in this build."}
+          : adapterSource === "nebius"
+            ? "Live AI connected. Nebius wrote this screen. Chart screens compute instantly."
+            : adapterSource === "mistral"
+              ? "Live AI connected. Mistral wrote this screen. Chart screens compute instantly."
+              : adapterSource === "pending"
+                ? "Checking the live AI connection… Chart screens compute instantly from your birth inputs."
+                : "Chart screens compute instantly. Ask answered on this device; live AI did not answer this screen."}
       </p>
 
       <main>

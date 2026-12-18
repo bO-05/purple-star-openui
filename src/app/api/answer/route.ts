@@ -34,11 +34,12 @@ function requestedQuestion(req: AnswerRequest): string {
 }
 
 type Source = "gateway-autofix" | "gateway" | "nebius" | "mistral" | "local";
-function adapterHeaders(source: Source, model: string): HeadersInit {
-  return { ...BASE_HEADERS, "x-openui-source": source, "x-openui-model": model, "x-openui-provider": resolveAskProvider().name, "x-openui-gateway": process.env.THESYS_API_KEY ? "configured" : "off" };
+export type FallbackReason = "no-key" | "http-401" | "http-403" | "http-404" | "http-429" | "http-error" | "invalid-lang" | "timeout" | "rate-limit" | "network" | "not-ask";
+function adapterHeaders(source: Source, model: string, fallbackReason?: FallbackReason): HeadersInit {
+  return { ...BASE_HEADERS, "x-openui-source": source, "x-openui-model": model, "x-openui-provider": resolveAskProvider().name, "x-openui-gateway": process.env.THESYS_API_KEY ? "configured" : "off", ...(fallbackReason ? { "x-openui-fallback-reason": fallbackReason } : {}) };
 }
 
-function streamLocal(lang: string): Response {
+function streamLocal(lang: string, fallbackReason: FallbackReason = "not-ask"): Response {
   const lines = lang.split("\n").filter(Boolean);
   const encoder = new TextEncoder();
   let cancelled = false;
@@ -53,7 +54,7 @@ function streamLocal(lang: string): Response {
     },
     cancel() { cancelled = true; },
   });
-  return new Response(stream, { headers: adapterHeaders("local", LOCAL_MODEL) });
+  return new Response(stream, { headers: adapterHeaders("local", LOCAL_MODEL, fallbackReason) });
 }
 
 function bufferedResponse(lang: string, model: string, source: Source = "gateway-autofix"): Response {
@@ -88,13 +89,13 @@ async function directGatewayResponse(body: ReadableStream<Uint8Array>, model: st
   return new Response(stream, { headers: adapterHeaders("gateway", model) });
 }
 
-async function modelStream(req: AnswerRequest, facts: unknown, provider: AskProvider, signal?: AbortSignal): Promise<Response | null> {
+async function modelStream(req: AnswerRequest, facts: unknown, provider: AskProvider, signal?: AbortSignal): Promise<{ response: Response } | { reason: FallbackReason }> {
   const apiKey = provider.apiKey;
-  if (!apiKey) return null;
+  if (!apiKey) return { reason: "no-key" };
   const model = provider.model;
   const question = requestedQuestion(req);
   const askRules = req.intent === "ask"
-    ? `\nQuestion: ${question}\nReturn one bespoke screen for this question. Every interpretive VerdictCard and TextBlock must be immediately followed by EvidenceLine citing the exact computed palace, star and brightness from these facts. Use only computed placements and never invent a palace, star, brightness or transit. Keep the question visible as screen context, with no message history.`
+    ? `\nQuestion: ${question}\nReturn one bespoke screen for this question. Every interpretive VerdictCard and TextBlock must be immediately followed by EvidenceLine citing the exact computed palace, star and brightness from these facts. Use only computed placements and never invent a palace, star, brightness or transit. Keep the question visible as screen context, with no message history. Output OpenUI Lang only, first line exactly root = Screen(...), at most 18 statements, no markdown, no explanation.`
     : "";
   const messages = [
     { role: "system" as const, content: generateSystemPrompt({ cloud: true, library: librarySpec, promptOptions }) },
@@ -109,13 +110,16 @@ async function modelStream(req: AnswerRequest, facts: unknown, provider: AskProv
     res = await fetch(provider.endpoint, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model, stream: true, messages }),
+      body: JSON.stringify({ model, stream: true, messages, temperature: 0.2, max_tokens: 1400 }),
       signal,
     });
-  } catch {
-    return null;
+  } catch (err) {
+    return { reason: err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError") ? "timeout" : "network" };
   }
-  if (!res.ok || !res.body) return null;
+  if (!res.ok || !res.body) {
+    const reason = res.status === 401 ? "http-401" : res.status === 403 ? "http-403" : res.status === 404 ? "http-404" : res.status === 429 ? "http-429" : "http-error";
+    return { reason };
+  }
 
   if (provider.name !== "gateway") {
     // No Autofix off Gateway: buffer the streamed completion, strip wrappers,
@@ -123,11 +127,11 @@ async function modelStream(req: AnswerRequest, facts: unknown, provider: AskProv
     let raw = "";
     try {
       for await (const chunk of gatewayContent(res.body)) raw += chunk;
-    } catch {
-      return null;
+    } catch (err) {
+      return { reason: err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError") ? "timeout" : "network" };
     }
     const content = cleanOpenUiLang(raw);
-    return isValidLang(content) ? bufferedResponse(content, model, provider.name) : null;
+    return isValidLang(content) ? { response: bufferedResponse(content, model, provider.name) } : { reason: "invalid-lang" };
   }
 
   const [autofixBody, directBody] = res.body.tee();
@@ -141,13 +145,14 @@ async function modelStream(req: AnswerRequest, facts: unknown, provider: AskProv
     const content = cleanOpenUiLang(raw);
     if (isValidLang(content)) {
       void directBody.cancel().catch(() => undefined);
-      return bufferedResponse(content, model);
+      return { response: bufferedResponse(content, model) };
     }
   } catch {
     // The untouched tee branch replays the same completion through direct SSE.
   }
 
-  return directGatewayResponse(directBody, model);
+  const direct = await directGatewayResponse(directBody, model);
+  return direct ? { response: direct } : { reason: "invalid-lang" };
 }
 
 const askLimiter = new AskRateLimiter(Number(process.env.ASK_RATE_LIMIT_PER_MIN) || 10);
@@ -188,14 +193,21 @@ export async function POST(req: Request) {
     // and model label drift ("35 - 44" vs "ages 35-44") broke taps.
     // Only free-text Ask goes to the model, with a hard timeout so a slow
     // Gateway falls back to the local answer instead of hanging the tap.
-    let fromModel: Response | null = null;
-    if (intent === "ask" && askLimiter.allow(clientIp(req))) {
-      const timeout = AbortSignal.timeout(12000);
-      const signal = req.signal ? AbortSignal.any([req.signal, timeout]) : timeout;
-      fromModel = await modelStream(body, { chart, other }, resolveAskProvider(), signal).catch(() => null);
+    let fallbackReason: FallbackReason = "not-ask";
+    if (intent === "ask") {
+      if (!askLimiter.allow(clientIp(req))) {
+        fallbackReason = "rate-limit";
+      } else {
+        const provider = resolveAskProvider();
+        // Nebius base flavor is about 70 tok/s; 12s killed valid Lang mid-stream.
+        const timeout = AbortSignal.timeout(provider.name === "gateway" ? 12000 : 30000);
+        const signal = req.signal ? AbortSignal.any([req.signal, timeout]) : timeout;
+        const result = await modelStream(body, { chart, other }, provider, signal).catch(() => ({ reason: "network" as const }));
+        if ("response" in result) return result.response;
+        fallbackReason = result.reason;
+      }
     }
-    if (fromModel) return fromModel;
-    return streamLocal(composeLang(intent, chart, intent === "ask" ? question : body.arg ?? "", other));
+    return streamLocal(composeLang(intent, chart, intent === "ask" ? question : body.arg ?? "", other), fallbackReason);
   } catch (err) {
     const message = err instanceof Error ? err.message : "chart computation failed";
     return Response.json({ error: message }, { status: 422 });
