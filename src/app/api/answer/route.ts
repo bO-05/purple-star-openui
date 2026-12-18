@@ -95,7 +95,7 @@ async function modelStream(req: AnswerRequest, facts: unknown, provider: AskProv
   const model = provider.model;
   const question = requestedQuestion(req);
   const askRules = req.intent === "ask"
-    ? `\nQuestion: ${question}\nReturn one bespoke screen for this question. Every interpretive VerdictCard and TextBlock must be immediately followed by EvidenceLine citing the exact computed palace, star and brightness from these facts. Use only computed placements and never invent a palace, star, brightness or transit. Keep the question visible as screen context, with no message history. Output OpenUI Lang only, first line exactly root = Screen(...), at most 18 statements, no markdown, no explanation.`
+    ? `\nQuestion: ${question}\nReturn one bespoke screen for this question. Every interpretive VerdictCard and TextBlock must be immediately followed by EvidenceLine citing the exact computed palace, star and brightness from these facts. Use only computed placements and never invent a palace, star, brightness or transit. Keep the question visible as screen context, with no message history. Build a full screen: 9 to 14 statements, a VerdictCard, at least three TextBlocks each followed by its EvidenceLine, and one timing or ranked component from the library when the facts support it. Output OpenUI Lang only, first line exactly root = Screen(...), no markdown, no explanation.`
     : "";
   const messages = [
     { role: "system" as const, content: generateSystemPrompt({ cloud: true, library: librarySpec, promptOptions }) },
