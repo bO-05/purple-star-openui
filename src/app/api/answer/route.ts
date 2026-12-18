@@ -82,7 +82,7 @@ async function modelStream(req: AnswerRequest, facts: unknown, provider: AskProv
   const model = provider.model;
   const question = requestedQuestion(req);
   const askRules = req.intent === "ask"
-    ? `\nQuestion: ${question}\nReturn one bespoke screen for this question. Every interpretive VerdictCard and TextBlock must be immediately followed by EvidenceLine citing the exact computed palace, star and brightness from these facts. Use only computed placements and never invent a palace, star, brightness or transit. Keep the question visible as screen context, with no message history. Build a full screen: 9 to 14 statements, a VerdictCard, at least three TextBlocks each followed by its EvidenceLine, and one timing or ranked component from the library when the facts support it. Output OpenUI Lang only, first line exactly root = Screen(...), no markdown, no explanation.`
+    ? `\nQuestion: ${question}\nReturn one bespoke screen for this question. Every interpretive VerdictCard and TextBlock must be immediately followed by EvidenceLine citing the exact computed palace, star and brightness from these facts. Use only computed placements and never invent a palace, star, brightness or transit. Keep the question visible as screen context, with no message history. Build a compact screen: 7 to 10 statements total, a VerdictCard, at least two TextBlocks each followed by its EvidenceLine, and one timing or ranked component only if it fits within 10 statements. Short lines, no padding. Output OpenUI Lang only, first line exactly root = Screen(...), no markdown, no explanation.`
     : "";
   const messages = [
     { role: "system" as const, content: generateSystemPrompt({ cloud: true, library: librarySpec, promptOptions }) },
@@ -98,7 +98,7 @@ async function modelStream(req: AnswerRequest, facts: unknown, provider: AskProv
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({
-        model, stream: true, messages, temperature: 0.2, max_tokens: 1400,
+        model, stream: true, messages, temperature: 0.1, max_tokens: 900,
         // Nebius reasoning models think by default; Lang needs the budget.
         ...(provider.name === "nebius" ? { chat_template_kwargs: { enable_thinking: false } } : {}),
       }),
@@ -198,15 +198,31 @@ export async function POST(req: Request) {
         fallbackReason = "rate-limit";
       } else {
         const provider = resolveAskProvider();
-        // Nebius base flavor is about 70 tok/s; 12s killed valid Lang mid-stream.
-        const timeout = AbortSignal.timeout(provider.name === "gateway" ? 12000 : 30000);
+        // 900-token cap bounds generation; 20s tail falls back local instead
+        // of holding the tap. Gateway keeps its tighter 12s.
+        const timeout = AbortSignal.timeout(provider.name === "gateway" ? 12000 : 20000);
         const signal = req.signal ? AbortSignal.any([req.signal, timeout]) : timeout;
-        const slim = (c: typeof chart) => ({
-          name: c.name, birthLine: c.birthLine, bureau: c.bureau, age: c.age, targetDate: c.targetDate,
-          palaces: c.palaces.map((p) => ({ name: p.name, zh: p.zh, branchZh: p.branchZh, isLife: p.isLife, isCurrentDecade: p.isCurrentDecade, major: p.major, borrowedFrom: p.borrowedFrom })),
-          decades: c.decades,
-          daily: c.dailyAlmanac?.daily, monthlyNow: c.monthlyHoroscopes[Number(c.targetDate.slice(5, 7)) - 1],
+        // Evidence needs palace, star, brightness only. Star zh/type fields,
+        // full decade list, and transit boilerplate only slow prefill.
+        const slimTransit = (t: (typeof chart.monthlyHoroscopes)[number] | typeof chart.dailyAlmanac.daily | undefined) => t && ({
+          palace: t.palace, transitPalace: t.transitPalace, stemBranch: t.stemBranch,
+          transformations: t.transformations.map((x) => `${x.star} ${x.key}`),
+          ...("focus" in t ? { focus: t.focus, monthLabel: t.monthLabel } : {}),
         });
+        const slim = (c: typeof chart) => {
+          const cur = c.decades.findIndex((d) => d.current);
+          return {
+            name: c.name, bureau: c.bureau, age: c.age, targetDate: c.targetDate,
+            palaces: c.palaces.map((p) => ({
+              name: p.name, branchZh: p.branchZh, isLife: p.isLife, isCurrentDecade: p.isCurrentDecade,
+              major: p.major.map((s) => ({ name: s.name, brightness: s.brightness, ...(s.siHua ? { siHua: s.siHua } : {}) })),
+              ...(p.borrowedFrom ? { borrowedFrom: p.borrowedFrom } : {}),
+            })),
+            decades: c.decades.slice(Math.max(0, cur - 1), cur + 2),
+            daily: slimTransit(c.dailyAlmanac?.daily),
+            monthlyNow: slimTransit(c.monthlyHoroscopes[Number(c.targetDate.slice(5, 7)) - 1]),
+          };
+        };
         const result = await modelStream(body, { chart: slim(chart), other: other ? slim(other) : undefined }, provider, signal).catch(() => ({ reason: "network" as const }));
         if ("response" in result) return result.response;
         fallbackReason = result.reason;
