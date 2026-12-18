@@ -310,7 +310,9 @@ export function customQuestionAnswer(chart: ChartFact, rawQuestion: string): Cus
   } else if (topic === "wealth") {
     verdict = groundedClaim(chart, "Wealth", "sets the instinct around money and reserves", "Keep a simple record of what comes in, what stays, and what demands attention.");
     claims = [
-      groundedClaim(chart, "Fortune", "shows the inner conditions behind financial choices", "Protect recovery time because it changes the quality of money decisions."),
+      // Property, not Fortune: an empty Wealth Palace borrows Fortune's
+      // star, so a Fortune claim repeated the verdict evidence (QA 2026-12-19).
+      groundedClaim(chart, "Property", "shows whether money settles into a base or leaks through the home front", "Give savings a fixed home before chasing a bigger income."),
       groundedClaim(chart, "Career", "links income to the way effort becomes visible", "Let the work produce a repeatable result before increasing spending."),
     ];
   } else if (topic === "love") {

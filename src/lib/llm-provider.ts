@@ -218,3 +218,34 @@ export function clientIp(req: Request): string {
   if (forwarded) return forwarded.split(",")[0].trim();
   return req.headers.get("x-real-ip") ?? "unknown";
 }
+
+// Repair model Lang instead of discarding the whole live screen: drop the
+// statements the parser flags (e.g. a RankedRow with a string rank rendered
+// an empty "Favoured allies" heading, QA 2026-12-19), then any container
+// left with an empty child list, and re-check. Caller re-parses the result
+// and only serves it when clean.
+const CONTAINER_COMPONENTS = ["RankedContacts", "TimingCalendar", "DecadeTimeline", "CompatibilityMatrix", "PaywallLedger", "DailyStrip", "HourScrubber"];
+export function repairBrokenLang(lang: string, errorStatementIds: (candidate: string) => string[]): string {
+  let out = lang;
+  for (let round = 0; round < 4; round += 1) {
+    const bad = new Set(errorStatementIds(out));
+    // Containers emptied by an earlier drop render as a bare heading.
+    for (const line of out.split("\n")) {
+      const m = line.match(/^\s*([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*)\(.*\[\s*\]\)\s*$/);
+      if (m && CONTAINER_COMPONENTS.includes(m[2])) bad.add(m[1]);
+    }
+    if (bad.size === 0) break;
+    out = out.split("\n").filter((line) => {
+      const m = line.match(/^\s*([A-Za-z_]\w*)\s*=/);
+      return !(m && bad.has(m[1]) && m[1] !== "root");
+    }).join("\n");
+    for (const name of bad) {
+      if (name === "root") continue;
+      out = out
+        .replace(new RegExp(`\\[\\s*${name}\\s*\\]`, "g"), "[]")
+        .replace(new RegExp(`,\\s*${name}(?=[,\\]])`, "g"), "")
+        .replace(new RegExp(`(?<=[\\[,])\\s*${name}\\s*,`, "g"), "");
+    }
+  }
+  return out.trim() + "\n";
+}

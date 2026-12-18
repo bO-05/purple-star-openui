@@ -5,7 +5,7 @@
 import { computeChart, type BirthInput } from "@/lib/chart";
 import { composeLang, type Intent } from "@/lib/compose";
 import { chatCompletionContent, gatewayChunks, gatewayContent } from "@/lib/gateway-stream";
-import { AskRateLimiter, cleanOpenUiLang, clientIp, isValidLang, resolveAskProvider, type AskProvider } from "@/lib/llm-provider";
+import { AskRateLimiter, cleanOpenUiLang, clientIp, isValidLang, repairBrokenLang, resolveAskProvider, type AskProvider } from "@/lib/llm-provider";
 import { questionYear } from "@/lib/reading";
 import { createParser, generateSystemPrompt, type LibraryJSONSchema, type LibrarySpec } from "@openuidev/lang-core";
 import { OpenUIClient, type ChatAutofix } from "@openuidev/server";
@@ -32,6 +32,15 @@ const LOCAL_MODEL = "local-deterministic";
 // heading with 2 parse errors (QA 2026-12-19). Parse failure falls back to
 // the local answer instead of a half-broken screen.
 const langParser = createParser(librarySpec.schema, librarySpec.root);
+function repairedLang(lang: string): string {
+  return repairBrokenLang(lang, (candidate) => {
+    try {
+      return langParser.parse(candidate).meta.errors.map((e) => e.statementId).filter((id): id is string => Boolean(id));
+    } catch {
+      return [];
+    }
+  });
+}
 function parsesClean(lang: string): boolean {
   if (!isValidLang(lang)) return false;
   try {
@@ -136,7 +145,7 @@ async function modelStream(req: AnswerRequest, facts: unknown, provider: AskProv
     } catch (err) {
       return { reason: err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError") ? "timeout" : "network" };
     }
-    const content = cleanOpenUiLang(raw);
+    const content = repairedLang(cleanOpenUiLang(raw));
     return parsesClean(content) ? { response: bufferedResponse(content, model, provider.name) } : { reason: "invalid-lang" };
   }
 
@@ -148,7 +157,7 @@ async function modelStream(req: AnswerRequest, facts: unknown, provider: AskProv
     for await (const chunk of chatCompletionContent(fixed.chunks)) streamed += chunk;
     const result = await fixed.result;
     const raw = result?.content ?? streamed;
-    const content = cleanOpenUiLang(raw);
+    const content = repairedLang(cleanOpenUiLang(raw));
     if (parsesClean(content)) {
       void directBody.cancel().catch(() => undefined);
       return { response: bufferedResponse(content, model) };

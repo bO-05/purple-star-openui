@@ -7,7 +7,7 @@
 // 4. Free-tier boundary: Spouse reading stops, paid depth is not in the Lang.
 import assert from "node:assert";
 import { starZh } from "../src/lib/terms";
-import { AskRateLimiter, cleanOpenUiLang, isValidLang, resolveAskProvider } from "../src/lib/llm-provider";
+import { AskRateLimiter, cleanOpenUiLang, isValidLang, repairBrokenLang, resolveAskProvider } from "../src/lib/llm-provider";
 import { createParser, createStreamingParser } from "@openuidev/react-lang";
 import { computeChart, computeDailyAlmanac, computeMonthlyHoroscopes, type BirthInput } from "../src/lib/chart";
 import { composeLang, type Intent } from "../src/lib/compose";
@@ -574,6 +574,15 @@ let asyncTestsPassed = false;
   assert.ok(!selfMatrix.includes("CompatibilityMatrix") && isValidLang(selfMatrix), "self-vs-self matrix dropped, answer stays valid");
   assert.equal(isValidLang('root = Screen("A", "B", [t1])\nt1 = RankedContacts("x", [missing])'), false, "undefined child reference rejected for local fallback");
   assert.ok(composeLang("chart", chart, "").includes("EXAMPLE CHART"), "example chart kicker does not claim your chart");
+  const repaired = repairBrokenLang([
+    'root = Screen("ASK", "Career", [v, r, t])',
+    'v = VerdictCard("V", "text", "note")',
+    'r = RankedContacts("Favoured allies", [r1])',
+    'r1 = RankedRow("one", "Ally")',
+    't = TextBlock("hello")',
+  ].join("\n"), (candidate) => parser.parse(candidate).meta.errors.map((e) => e.statementId).filter((id): id is string => Boolean(id)));
+  assert.ok(!repaired.includes("RankedContacts") && !repaired.includes("RankedRow"), "malformed row and its emptied container drop");
+  assert.deepEqual(parser.parse(repaired).meta.errors, [], "repaired Lang parses clean");
   const limiter = new AskRateLimiter(2);
   assert.ok(limiter.allow("1.2.3.4", 0) && limiter.allow("1.2.3.4", 1000), "under limit allowed");
   assert.equal(limiter.allow("1.2.3.4", 2000), false, "over limit blocked");
