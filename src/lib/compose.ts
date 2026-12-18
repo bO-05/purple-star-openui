@@ -67,7 +67,7 @@ function hourScrubber(lang: Lang, chart: ChartFact): string {
   const life = chart.palaces.find((palace) => palace.isLife);
   if (!life) throw new Error("Life Palace missing from computed chart");
   const spouse = palaceByName(chart, "Spouse");
-  const selected = DOUBLE_HOURS.find((block) => block.hour === chart.doubleHour)?.label ?? DOUBLE_HOURS[6].label;
+  const selected = DOUBLE_HOURS.find((block) => block.hour === chart.doubleHour)?.label ?? "No block chosen yet. Noon preview shown below.";
   return lang.add(
     `HourScrubber(${q("Double-Hour Scrubber")}, ${q("Birth time unknown. Each block computes a provisional preview until a birth time is confirmed.")}, ${q(selected)}, ${q(evidenceLine(life))}, ${q(evidenceLine(spouse))}, [${blocks.join(", ")}])`,
   );
@@ -100,17 +100,24 @@ export function composeLang(intent: Intent, chart: ChartFact, arg: string, other
     return lang.screen("YOUR CHART · COMPUTED, NOT SAMPLED", `${chart.name}, twelve palaces`, children);
   }
   if (intent === "palace") {
-    const r = readPalace(chart, arg || "Life");
+    const r = readPalace(chart, chart.palaces.find((p) => p.name.toLowerCase() === (arg || "Life").replace(/ palace$/i, "").trim().toLowerCase())?.name ?? "Life");
     const ev = lang.add(`EvidenceLine(${q(r.evidence)})`);
     const paras = r.paragraphs.map((t) => lang.add(`TextBlock(${q(t)})`));
     const kids = [ev, ...paras];
     if (r.boundary) kids.push(lang.add(`BoundaryNote(${q(r.boundary)})`));
-    if (r.boundary) kids.push(paywall(lang));
+    kids.push(paywall(lang));
     return lang.screen("PALACE READING", r.title, kids);
   }
   if (intent === "month") {
-    const month = chart.monthlyHoroscopes.find((entry) => entry.monthLabel === arg);
-    if (!month) throw new Error(`computed month not found: ${arg}`);
+    // Model-written MonthCells vary the label ("Dec 2026", "2026-12",
+    // "December"). Match on month name or number, never throw on a tap.
+    const names = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+    const lower = arg.toLowerCase();
+    const byName = names.findIndex((n) => lower.includes(n));
+    const nums = lower.match(/\d+/g)?.map(Number) ?? [];
+    const byNumber = nums.find((n) => n >= 1 && n <= 12);
+    const monthIndex = byName >= 0 ? byName : byNumber ? byNumber - 1 : Number(chart.targetDate.slice(5, 7)) - 1;
+    const month = chart.monthlyHoroscopes[monthIndex] ?? chart.monthlyHoroscopes[0];
     const palace = palaceByName(chart, month.palace);
     const transformations = month.transformations.map((transformation) =>
       lang.add(`TransformationCell(${q(transformation.key)}, ${q(transformation.star)}, ${q(transformation.zh)}, ${q(transformation.meaning)})`),
@@ -123,8 +130,14 @@ export function composeLang(intent: Intent, chart: ChartFact, arg: string, other
     return lang.screen("MONTHLY TRANSIT · COMPUTED", `${month.monthLabel}, ${palace.name} Palace`, [detail, transitEvidence, palaceEvidence]);
   }
   if (intent === "decade") {
-    const decade = chart.decades.find((entry) => `ages ${entry.startAge}-${entry.endAge}` === arg);
-    if (!decade) throw new Error(`computed decade not found: ${arg}`);
+    // Model-written DecadeRows emit "35 - 44", local rows "ages 35-44".
+    // Match on the first age number in the label, never throw on a tap.
+    const firstAge = Number(arg.match(/\d+/)?.[0]);
+    const decade =
+      chart.decades.find((entry) => entry.startAge === firstAge) ??
+      chart.decades.find((entry) => firstAge >= entry.startAge && firstAge <= entry.endAge) ??
+      chart.decades.find((entry) => entry.current) ??
+      chart.decades[0];
     const palace = palaceByName(chart, decade.palace);
     const ages = `ages ${decade.startAge}-${decade.endAge}`;
     const detail = lang.add(

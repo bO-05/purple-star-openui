@@ -94,7 +94,9 @@ export function readPalace(chart: ChartFact, palaceName: string): PalaceReading 
     shown = paragraphs.slice(0, 2);
     boundary =
       "The free chart stops here. The paid Love Reading opens the rest of this palace: who this person chooses, who lasts, the first 90 days, conflict and repair, and the years when partnership timing turns. $19 once, or inside the Pass.";
-  } else if (palaceName !== "Life") {
+  } else if (palaceName === "Life") {
+    boundary = "The Life Palace stays open in the free chart. The full report reads every palace with decade and annual timing, in the Pass at $14.99 a month.";
+  } else {
     shown = paragraphs.slice(0, 2);
     boundary = `The free chart gives the first part of the ${p.name} Palace. The full palace reading, with decade and annual timing, sits in the Pass at $14.99 a month.`;
   }

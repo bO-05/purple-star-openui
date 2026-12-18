@@ -12,7 +12,7 @@ import {
 } from "@/engine/ziwei/true-solar-time";
 import type { HoroscopeItem } from "iztro/lib/data/types/astro";
 import { Solar } from "lunar-javascript";
-import { palaceEn, starEn, BRIGHTNESS_EN, SIHUA_EN, BRANCH_ZH, STEM_ZH } from "./terms";
+import { palaceEn, starEn, starZh, BRIGHTNESS_EN, SIHUA_EN, BRANCH_ZH, STEM_ZH } from "./terms";
 import { DOUBLE_HOURS, doubleHourForClock } from "./double-hours";
 
 export interface BirthInput {
@@ -166,7 +166,7 @@ const MONTH_ACTION: Record<string, string> = {
 function starFact(s: Palace["stars"][number]): StarFact {
   return {
     name: starEn(s.name),
-    zh: s.name,
+    zh: starZh(s.name),
     type: s.type,
     brightness: s.brightnessRaw ? BRIGHTNESS_EN[s.brightnessRaw] ?? s.brightnessRaw : "",
     brightnessZh: s.brightnessRaw ?? "",
@@ -255,7 +255,7 @@ function horoscopeFor(chart: ZiweiChart, parts: GregorianDate) {
 function transformations(item: HoroscopeItem): TransformationFact[] {
   return TRANSFORMATIONS.map(([key, meaning], index) => {
     const zh = item.mutagen[index] ?? "";
-    return { key, star: starEn(zh), zh, meaning };
+    return { key, star: starEn(zh), zh: starZh(zh), meaning };
   });
 }
 
@@ -380,7 +380,7 @@ export function computeChart(input: BirthInput, targetDate: string | Date = new 
   });
   const hh = String(clockHour).padStart(2, "0");
   const mm = String(clockMinute).padStart(2, "0");
-  const doubleHour = doubleHourForClock(clockHour);
+  const doubleHour = hasClockTime ? doubleHourForClock(clockHour) : -1;
   const previewLabel = DOUBLE_HOURS.find((block) => block.hour === doubleHour)?.label ?? DOUBLE_HOURS[6].label;
   return {
     name: input.name,

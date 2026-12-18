@@ -63,6 +63,7 @@ export default function Page() {
   const [showLang, setShowLang] = useState(false);
   const [adapterSource, setAdapterSource] = useState<OpenUIAdapterSource>("pending");
   const [adapterModel, setAdapterModel] = useState("");
+  const [gatewayLive, setGatewayLive] = useState(false);
   const [telemetry, setTelemetry] = useState(() => summarizeParseResult(null));
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -90,9 +91,11 @@ export default function Page() {
   const saved: BirthInput[] = savedOverride ?? (() => { try { return JSON.parse(savedRaw) as BirthInput[]; } catch { return []; } })();
   const setSaved = setSavedOverride;
   const abortRef = useRef<AbortController | null>(null);
+  const screenCache = useRef(new Map<string, string>());
   const updateAdapter = useCallback((headers: Headers) => {
     setAdapterSource(parseAdapterSource(headers.get("x-openui-source")));
     setAdapterModel(headers.get("x-openui-model") || "unreported");
+    setGatewayLive(headers.get("x-openui-gateway") === "configured");
   }, []);
   const onParseResult = useCallback((result: ParseResult | null) => {
     setTelemetry(summarizeParseResult(result));
@@ -105,10 +108,16 @@ export default function Page() {
     setError("");
     setNotice("");
     setActiveQ(intent);
-    setLang("");
+    const cacheKey = intent === "ask" ? "" : JSON.stringify([intent, arg, b, other ?? null, localTargetDate()]);
+    const cached = cacheKey ? screenCache.current.get(cacheKey) : undefined;
+    if (cached) {
+      setLang(cached);
+      setStreaming(false);
+      requestAnimationFrame(() => answerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      return;
+    }
     setStreaming(true);
-    setAdapterSource("pending");
-    setAdapterModel("");
+    requestAnimationFrame(() => answerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     setTelemetry(summarizeParseResult(null));
     try {
       const res = await fetch("/api/answer", {
@@ -129,8 +138,10 @@ export default function Page() {
         const { done, value } = await reader.read();
         if (done) break;
         acc += decoder.decode(value, { stream: true });
-        setLang(acc);
+        if (acc.includes("root")) setLang(acc);
       }
+      if (!acc.includes("root")) throw new Error("That screen did not load. Tap again.");
+      if (cacheKey) screenCache.current.set(cacheKey, acc);
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
         setError(err instanceof Error ? err.message : "Something failed. Check the birth inputs and try again.");
@@ -195,6 +206,9 @@ export default function Page() {
   }, [ask, birth]);
 
   useEffect(() => {
+    if (notice || error) document.querySelector(".error")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [notice, error]);
+  useEffect(() => {
     if (!stepMounted.current) { stepMounted.current = true; return; }
     stepHeadRef.current?.focus();
   }, [step]);
@@ -252,12 +266,14 @@ export default function Page() {
       </header>
 
       <p className="live-indicator" role="status" data-testid="live-indicator">
-        <span className={adapterSource === "gateway" || adapterSource === "gateway-autofix" ? "live-dot live-on" : "live-dot"} aria-hidden="true" />
+        <span className={gatewayLive || adapterSource === "gateway" || adapterSource === "gateway-autofix" ? "live-dot live-on" : "live-dot"} aria-hidden="true" />
         {adapterSource === "gateway" || adapterSource === "gateway-autofix"
-          ? "Live AI connected. OpenUI Gateway is writing these screens."
-          : adapterSource === "pending"
-            ? "Checking the live AI connection…"
-            : "Demo mode. Screens are built on this device. Live AI is not connected in this build."}
+          ? "Live AI connected. OpenUI Gateway wrote this screen."
+          : gatewayLive
+            ? "Live AI connected for Ask. Chart screens compute instantly from your birth inputs."
+            : adapterSource === "pending"
+              ? "Checking the live AI connection…"
+              : "Demo mode. Screens are built on this device. Live AI is not connected in this build."}
       </p>
 
       <main>
@@ -300,7 +316,7 @@ export default function Page() {
                   key={d.label} type="button"
                   className={birth.clockHour === d.hour ? "chip chip-on" : "chip"}
                   aria-pressed={birth.clockHour === d.hour}
-                  onClick={() => setBirth((b) => ({ ...b, clockHour: d.hour, clockMinute: 0, timeUnknown: false }))}
+                  onClick={() => { const next = { ...birth, clockHour: d.hour, clockMinute: 0, timeUnknown: false }; setBirth(next); void ask("chart", "", next); }}
                 >{d.label}</button>
               ))}
               <button
@@ -465,7 +481,7 @@ export default function Page() {
       {error ? <p className="error" role="alert">{error}</p> : null}
       {notice ? <p className="error" role="status">{notice}</p> : null}
       <p className="stream-state" role="status">
-        {streaming ? "Streaming OpenUI Lang. Components land as lines arrive." : "Answer rendered from OpenUI Lang."}
+        {streaming ? "Loading your screen…" : "Answer rendered from OpenUI Lang."}
       </p>
 
       <div id="answer" ref={answerRef} tabIndex={-1} aria-busy={streaming}>

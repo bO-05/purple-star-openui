@@ -67,3 +67,12 @@ export function palaceEn(name: string) {
 export function starEn(name: string) {
   return STAR_EN[name] ?? name;
 }
+
+const STAR_ZH_TRAD: Record<string, string> = {
+  天机: "天機", 太阳: "太陽", 廉贞: "廉貞", 太阴: "太陰", 贪狼: "貪狼", 巨门: "巨門",
+  天梁: "天樑", 七杀: "七殺", 破军: "破軍", 左辅: "左輔", 文昌: "文昌", 天钺: "天鉞",
+  禄存: "祿存", 天马: "天馬", 擎羊: "擎羊", 陀罗: "陀羅", 铃星: "鈴星", 红鸾: "紅鸞",
+  天喜: "天喜", 咸池: "咸池", 孤辰: "孤辰", 华盖: "華蓋", 龙池: "龍池", 凤阁: "鳳閣",
+  台辅: "台輔", 封诰: "封誥", 阴煞: "陰煞", 旬空: "旬空", 截空: "截空", 天厨: "天廚",
+};
+export function starZh(name: string) { return STAR_ZH_TRAD[name] ?? name; }

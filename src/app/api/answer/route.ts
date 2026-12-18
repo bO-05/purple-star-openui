@@ -29,12 +29,12 @@ const LOCAL_MODEL = "local-deterministic";
 const BASE_HEADERS = { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" };
 
 function requestedQuestion(req: AnswerRequest): string {
-  if (typeof req.question === "string" && req.question.trim()) return req.question.trim();
+  if (typeof req.question === "string" && req.question.trim()) return req.question.trim() + "\n";
   return typeof req.arg === "string" ? req.arg.trim() : "";
 }
 
 function adapterHeaders(source: "gateway-autofix" | "gateway" | "local", model: string): HeadersInit {
-  return { ...BASE_HEADERS, "x-openui-source": source, "x-openui-model": model };
+  return { ...BASE_HEADERS, "x-openui-source": source, "x-openui-model": model, "x-openui-gateway": process.env.THESYS_API_KEY ? "configured" : "off" };
 }
 
 function streamLocal(lang: string): Response {
@@ -43,10 +43,10 @@ function streamLocal(lang: string): Response {
   let cancelled = false;
   const stream = new ReadableStream({
     async start(controller) {
-      for (const line of lines) {
+      for (let i = 0; i < lines.length; i += 6) {
         if (cancelled) return;
-        controller.enqueue(encoder.encode(line + "\n"));
-        await new Promise((resolve) => setTimeout(resolve, 28));
+        controller.enqueue(encoder.encode(lines.slice(i, i + 6).join("\n") + "\n"));
+        await new Promise((resolve) => setTimeout(resolve, 8));
       }
       controller.close();
     },
@@ -123,8 +123,12 @@ async function gatewayStream(req: AnswerRequest, facts: unknown, signal?: AbortS
     let streamed = "";
     for await (const chunk of chatCompletionContent(fixed.chunks)) streamed += chunk;
     const result = await fixed.result;
-    const content = result?.content ?? streamed;
-    if (content) {
+    const raw = result?.content ?? streamed;
+    const content = raw
+      .replace(/^.*openui:content[^\n]*\n?/m, "")
+      .replace(/```(?:openui-lang)?\n?/g, "")
+      .trim() + "\n";
+    if (content && /^root\s*=\s*Screen\(/m.test(content)) {
       void directBody.cancel().catch(() => undefined);
       return bufferedResponse(content, model);
     }
@@ -133,6 +137,18 @@ async function gatewayStream(req: AnswerRequest, facts: unknown, signal?: AbortS
   }
 
   return directGatewayResponse(directBody, model);
+}
+
+// Same birth inputs tap many screens; chart computation is the slow part.
+const chartCache = new Map<string, ReturnType<typeof computeChart>>();
+function cachedChart(birth: BirthInput, targetDate?: string) {
+  const key = JSON.stringify([birth, targetDate ?? ""]);
+  const hit = chartCache.get(key);
+  if (hit) return hit;
+  const chart = computeChart(birth, targetDate);
+  if (chartCache.size > 64) chartCache.clear();
+  chartCache.set(key, chart);
+  return chart;
 }
 
 export async function POST(req: Request) {
@@ -151,11 +167,20 @@ export async function POST(req: Request) {
     return Response.json({ error: "question is required for ask" }, { status: 400 });
   }
   try {
-    const chart = computeChart(birth, body.targetDate);
-    const other = body.otherBirth ? computeChart(body.otherBirth, body.targetDate) : undefined;
+    const chart = cachedChart(birth, body.targetDate);
+    const other = body.otherBirth ? cachedChart(body.otherBirth, body.targetDate) : undefined;
     // Direct manipulation must preserve the exact selected transit and provisional-time controls.
-    const deterministic = intent === "month" || intent === "decade" || (intent === "chart" && !chart.timeKnown);
-    const fromModel = deterministic ? null : await gatewayStream(body, { chart, other }, req.signal);
+    // Tapped screens are computed facts: compose locally, instantly, with
+    // exact action labels. Gateway latency (measured 3.6-11.8s buffered)
+    // and model label drift ("35 - 44" vs "ages 35-44") broke taps.
+    // Only free-text Ask goes to the model, with a hard timeout so a slow
+    // Gateway falls back to the local answer instead of hanging the tap.
+    let fromModel: Response | null = null;
+    if (intent === "ask") {
+      const timeout = AbortSignal.timeout(12000);
+      const signal = req.signal ? AbortSignal.any([req.signal, timeout]) : timeout;
+      fromModel = await gatewayStream(body, { chart, other }, signal).catch(() => null);
+    }
     if (fromModel) return fromModel;
     return streamLocal(composeLang(intent, chart, intent === "ask" ? question : body.arg ?? "", other));
   } catch (err) {

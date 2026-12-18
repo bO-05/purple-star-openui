@@ -6,6 +6,7 @@
 //    final result has a root.
 // 4. Free-tier boundary: Spouse reading stops, paid depth is not in the Lang.
 import assert from "node:assert";
+import { starZh } from "../src/lib/terms";
 import { createParser, createStreamingParser } from "@openuidev/react-lang";
 import { computeChart, computeDailyAlmanac, computeMonthlyHoroscopes, type BirthInput } from "../src/lib/chart";
 import { composeLang, type Intent } from "../src/lib/compose";
@@ -70,7 +71,7 @@ for (const scope of ["daily", "monthly", "yearly"] as const) {
   assert.equal(daily[scope].palace, palaceEn(reference.palaces[expected.index].name).en, `${scope} natal palace`);
   assert.equal(daily[scope].stemBranch, `${expected.heavenlyStem}${expected.earthlyBranch}`, `${scope} stem and branch`);
 }
-assert.deepEqual(daily.transformations.map((t) => t.zh), expectedToday.daily.mutagen, "daily Lu/Quan/Ke/Ji stars");
+assert.deepEqual(daily.transformations.map((t) => t.zh), expectedToday.daily.mutagen.map(starZh), "daily Lu/Quan/Ke/Ji stars");
 assert.deepEqual(daily.transformations.map((t) => t.key), ["Lu", "Quan", "Ke", "Ji"], "four transformations labelled");
 assert.equal(daily.strip.length, 7, "seven daily strip entries");
 assert.equal(daily.strip[0].date, targetDate, "strip starts today");
@@ -95,7 +96,7 @@ for (const [index, entry] of monthly.entries()) {
   assert.equal(entry.transitPalace, palaceEn(h.monthly.palaceNames[h.monthly.index]).en, `month ${index + 1} transit palace`);
   assert.equal(entry.palace, palaceEn(reference.palaces[h.monthly.index].name).en, `month ${index + 1} natal palace`);
   assert.equal(entry.stemBranch, `${h.monthly.heavenlyStem}${h.monthly.earthlyBranch}`, `month ${index + 1} stem and branch`);
-  assert.deepEqual(entry.transformations.map((t) => t.zh), h.monthly.mutagen, `month ${index + 1} four transformations`);
+  assert.deepEqual(entry.transformations.map((t) => t.zh), h.monthly.mutagen.map(starZh), `month ${index + 1} four transformations`);
   assert.ok(entry.action.length > 20 && !/relationship|partner|romance/i.test(entry.action), `month ${index + 1} general life-focus action`);
 }
 assert.deepEqual(computeMonthlyHoroscopes(birth, 2027), monthly, "monthly computation deterministic");
@@ -196,6 +197,16 @@ for (const star of decadePalace.major) {
   assert.ok(decadeLang.includes(star.name) && decadeLang.includes(star.brightness), `decade shows ${star.name} with matching brightness`);
 }
 assert.ok((decadeLang.match(/EvidenceLine\(/g) ?? []).length >= 2, "decade drill-down carries palace and decade evidence lines");
+// Regression: model-written DecadeRows emit "35 - 44", not "ages 35-44".
+for (const label of [`${selectedDecade.startAge} - ${selectedDecade.endAge}`, `Ages ${selectedDecade.startAge}–${selectedDecade.endAge}`, `${selectedDecade.startAge}`]) {
+  const variant = composeLang("decade" as Intent, chart, label);
+  assert.ok(variant.includes("DecadeBreakdown(") && variant.includes(`ages ${selectedDecade.startAge}-${selectedDecade.endAge}`), `decade label variant "${label}" resolves`);
+}
+for (const label of ["Dec 2026", "2026-12", "December", "garbage"]) {
+  const variant = composeLang("month" as Intent, chart, label);
+  assert.ok(variant.includes("MonthlyBreakdown("), `month label variant "${label}" resolves without throwing`);
+}
+console.log("label-variant regression ok: decade/month taps never throw on model label drift");
 
 const unknownBirth: BirthInput = { ...birth, clockHour: -1, clockMinute: 0 };
 const unknownChart = computeChart(unknownBirth, targetDate);
@@ -385,7 +396,7 @@ let asyncTestsPassed = false;
     process.env.THESYS_API_KEY = "fixture-only";
     gatewayCalls = 0;
     globalThis.fetch = async () => { gatewayCalls += 1; return completionResponse(fixtureLang); };
-    const autofixed = await answerPOST(answerRequest());
+    const autofixed = await answerPOST(askRequest("Career shift this year?"));
     assert.equal(autofixed.headers.get("x-openui-source"), "gateway-autofix", "valid Gateway stream uses Autofix adapter");
     assert.equal(autofixed.headers.get("x-openui-model"), "google/gemini-3.6-flash-free", "Autofix model header");
     const autofixedLang = await autofixed.text();
@@ -403,7 +414,7 @@ let asyncTestsPassed = false;
       gatewayCalls += 1;
       return completionResponse(unrepairedLang);
     };
-    const direct = await answerPOST(answerRequest());
+    const direct = await answerPOST(askRequest("Career shift this year?"));
     assert.equal(direct.headers.get("x-openui-source"), "gateway", "Autofix failure falls back to direct Gateway SSE");
     assert.equal(direct.headers.get("x-openui-model"), "google/gemini-3.6-flash-free", "direct Gateway model header");
     assert.equal(await direct.text(), unrepairedLang, "direct fallback preserves the Gateway Lang");
@@ -412,7 +423,7 @@ let asyncTestsPassed = false;
 
     gatewayCalls = 0;
     globalThis.fetch = async () => { gatewayCalls += 1; return errorResponse(); };
-    const refused = await answerPOST(answerRequest());
+    const refused = await answerPOST(askRequest("Career shift this year?"));
     assert.equal(refused.status, 200, "Gateway refusal keeps deterministic answer available");
     assert.equal(refused.headers.get("x-openui-source"), "local", "Gateway refusal falls back to local");
     assert.equal(refused.headers.get("x-openui-model"), "local-deterministic", "local fallback model header after refusal");
