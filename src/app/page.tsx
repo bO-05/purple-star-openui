@@ -556,7 +556,7 @@ export default function Page() {
           <div className="lang-meta" aria-label="OpenUI stream telemetry">
             <span className="adapter-badge" data-testid="openui-source">{SOURCE_LABELS[adapterSource]} · {adapterSource}</span>
             <span data-testid="openui-model">Model {adapterModel || "pending"}</span>
-            <span data-testid="openui-statement-count">{telemetry.statements} statements</span>
+            <span data-testid="openui-statement-count">{telemetry.statements} {telemetry.statements === 1 ? "statement" : "statements"}</span>
             <span data-testid="openui-component-count">{telemetry.components} components</span>
             <span data-testid="openui-root-status">{telemetry.root ? `${telemetry.root} root parsed` : "Root component pending"}</span>
             <span className={telemetry.errors ? "lang-errors" : ""} data-testid="openui-parse-errors">{telemetry.errors} parse errors</span>

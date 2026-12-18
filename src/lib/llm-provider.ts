@@ -56,16 +56,37 @@ export function cleanOpenUiLang(raw: string): string {
 
 // Models sometimes copy the same placement sentence into both a TextBlock
 // and its EvidenceLine, so the answer reads every line twice (serif, then
-// mono). Drop an EvidenceLine whose text exactly repeats an earlier
-// TextBlock or EvidenceLine, and remove its variable from child lists so
-// no dangling reference reaches the Renderer.
+// mono). Exact repeats and near-repeats both count: "Tan Lang in the Career
+// Palace says do not leap" followed by "Career Palace ...: Tan Lang,
+// Prosperous brightness" is the same placement stated twice (QA 2026-12-19).
+// Drop such an EvidenceLine and remove its variable from child lists so no
+// dangling reference reaches the Renderer. The placement stays visible in
+// the interpretive text that already stated it.
+const EVIDENCE_STOPWORDS = new Set(["palace", "brightness", "the", "and", "with", "this", "that"]);
+function evidenceTokens(text: string): Set<string> {
+  return new Set(
+    text
+      .toLowerCase()
+      .replace(/\\"/g, '"')
+      .split(/[^a-z]+/)
+      .filter((word) => word.length >= 3 && !EVIDENCE_STOPWORDS.has(word)),
+  );
+}
 function dropDuplicateEvidence(body: string): string {
   const lines = body.split("\n");
   const stmt = /^\s*([A-Za-z_]\w*)\s*=\s*(TextBlock|EvidenceLine)\("((?:[^"\\]|\\.)*)"\)\s*$/;
   const textBlocks = new Set<string>();
+  const interpretive: Set<string>[] = [];
   for (const line of lines) {
     const m = line.match(stmt);
-    if (m && m[2] === "TextBlock") textBlocks.add(m[3].trim().toLowerCase());
+    if (m && m[2] === "TextBlock") {
+      textBlocks.add(m[3].trim().toLowerCase());
+      interpretive.push(evidenceTokens(m[3]));
+    } else if (/^\s*[A-Za-z_]\w*\s*=\s*VerdictCard\(/.test(line)) {
+      for (const quoted of line.matchAll(/"((?:[^"\\]|\\.)*)"/g)) {
+        interpretive.push(evidenceTokens(quoted[1]));
+      }
+    }
   }
   const seenEvidence = new Set<string>();
   const dropped: string[] = [];
@@ -73,7 +94,15 @@ function dropDuplicateEvidence(body: string): string {
     const m = line.match(stmt);
     if (!m || m[2] !== "EvidenceLine") return true;
     const key = m[3].trim().toLowerCase();
-    if (key && (textBlocks.has(key) || seenEvidence.has(key))) {
+    const tokens = evidenceTokens(m[3]);
+    const nearRepeat =
+      tokens.size >= 3 &&
+      interpretive.some((other) => {
+        let shared = 0;
+        for (const token of tokens) if (other.has(token)) shared += 1;
+        return shared / tokens.size >= 0.6;
+      });
+    if (key && (textBlocks.has(key) || seenEvidence.has(key) || nearRepeat)) {
       dropped.push(m[1]);
       return false;
     }

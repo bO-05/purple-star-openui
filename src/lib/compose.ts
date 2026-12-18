@@ -125,9 +125,10 @@ export function composeLang(intent: Intent, chart: ChartFact, arg: string, other
     const detail = lang.add(
       `MonthlyBreakdown(${q(month.monthLabel)}, ${q(month.targetDate)}, ${q(month.lunarDate)}, ${q(month.focus)}, ${q(month.transitPalace)}, ${q(month.stemBranch)}, ${q(month.action)}, ${starChips(lang, palace)}, [${transformations.join(", ")}])`,
     );
+    // month.evidence already ends with the palace evidence line; a second
+    // EvidenceLine repeated that sentence verbatim (QA 2026-12-19).
     const transitEvidence = lang.add(`EvidenceLine(${q(month.evidence)})`);
-    const palaceEvidence = lang.add(`EvidenceLine(${q(evidenceLine(palace))})`);
-    return lang.screen("MONTHLY TRANSIT · COMPUTED", `${month.monthLabel}, ${palace.name} Palace`, [detail, transitEvidence, palaceEvidence]);
+    return lang.screen("MONTHLY TRANSIT · COMPUTED", `${month.monthLabel}, ${palace.name} Palace`, [detail, transitEvidence]);
   }
   if (intent === "decade") {
     // Model-written DecadeRows emit "35 - 44", local rows "ages 35-44".
@@ -197,9 +198,9 @@ export function composeLang(intent: Intent, chart: ChartFact, arg: string, other
       return lang.add(`MonthCell(${q(m.monthLabel)}, ${q(m.focus)}, ${q(m.action)}, ${q(transit)}, ${q(m.evidence)})`);
     });
     const cal = lang.add(`TimingCalendar(${q(`${year}, twelve computed monthly palaces`)}, [${months.join(", ")}])`);
-    const monthNow = chart.monthlyHoroscopes[Number(chart.targetDate.slice(5, 7)) - 1];
-    const ev = lang.add(`EvidenceLine(${q(monthNow.evidence)})`);
-    return lang.screen("TIMING QUESTION", "When things turn", [v, tl, cal, ev]);
+    // Each MonthCell already shows its evidence; a trailing EvidenceLine for
+    // the current month repeated that cell's line after the list.
+    return lang.screen("TIMING QUESTION", "When things turn", [v, tl, cal]);
   }
   if (intent === "ask") {
     const answer = customQuestionAnswer(chart, arg);

@@ -153,6 +153,9 @@ for (const month of chart.monthlyHoroscopes) {
   assert.ok(timingLang.includes(month.stemBranch), `timing includes computed ${month.monthLabel} transit`);
 }
 assert.ok(!/relationship|romance|Tired readings of a partner|Events there spill/i.test(timingLang), "timing screen has no relationship-only copy leak");
+for (const month of chart.monthlyHoroscopes) {
+  assert.equal(timingLang.split(month.evidence).length - 1, 1, `timing shows ${month.monthLabel} evidence once, no trailing repeat`);
+}
 // Regression (QA 2026-12-18): Love months must be the same computed monthly
 // transits Timing shows, not a rotation from the decade palace.
 const loveLang = composeLang("love", chart, "");
@@ -188,7 +191,8 @@ assert.ok(monthLang.includes(selectedMonth.stemBranch), "month breakdown names i
 for (const transformation of selectedMonth.transformations) {
   assert.ok(monthLang.includes(transformation.star) && monthLang.includes(transformation.key), `month breakdown includes ${transformation.key} transformation`);
 }
-assert.ok((monthLang.match(/EvidenceLine\(/g) ?? []).length >= 2, "month drill-down carries computed evidence lines");
+assert.equal((monthLang.match(/EvidenceLine\(/g) ?? []).length, 1, "month drill-down carries one evidence line, not a verbatim repeat");
+assert.equal(monthLang.split(selectedMonth.evidence).length - 1, 1, "month evidence sentence appears exactly once");
 assert.notEqual(monthLang, nextMonthLang, "different months produce different computed breakdowns");
 assert.ok(nextMonthLang.includes(nextMonth.focus) && !nextMonthLang.includes(selectedMonth.targetDate), "adjacent month uses its own transit facts");
 
@@ -542,6 +546,15 @@ let asyncTestsPassed = false;
   ].join("\n"));
   assert.ok(!deduped.includes("e1"), "EvidenceLine repeating its TextBlock is dropped with its reference");
   assert.ok(deduped.includes("e2") && deduped.includes("[t1, t2, e2]"), "distinct evidence kept, child list intact");
+  const nearDuped = cleanOpenUiLang([
+    'root = Screen("ASK", "Career", [v, e1, t1, e2])',
+    'v = VerdictCard("VERDICT", "Tan Lang in the Career Palace says do not leap for novelty alone.", "note")',
+    'e1 = EvidenceLine("Career Palace at noon: Tan Lang, Prosperous brightness.")',
+    't1 = TextBlock("Work moves better through people than through waiting.")',
+    'e2 = EvidenceLine("Travel Palace: Lian Zhen, Level brightness.")',
+  ].join("\n"));
+  assert.ok(!nearDuped.includes("e1"), "EvidenceLine near-repeating the verdict placement is dropped");
+  assert.ok(nearDuped.includes("e2") && nearDuped.includes("[v, t1, e2]"), "evidence adding a new placement is kept");
   const limiter = new AskRateLimiter(2);
   assert.ok(limiter.allow("1.2.3.4", 0) && limiter.allow("1.2.3.4", 1000), "under limit allowed");
   assert.equal(limiter.allow("1.2.3.4", 2000), false, "over limit blocked");
