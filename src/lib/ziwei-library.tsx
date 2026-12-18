@@ -525,7 +525,7 @@ const PaywallLedger = defineComponent({
 
 const BoundaryNote = defineComponent({
   name: "BoundaryNote",
-  description: "Where the free tier stops and what the paid tier holds. Args: text.",
+  description: "Closing note: free answer complete, Max holds the full report. Args: text.",
   props: z.object({ text: z.string() }),
   component: ({ props }) => (
     <div className="boundary" role="note">
@@ -586,7 +586,7 @@ export const library = createLibrary({
     {
       name: "Reading",
       components: ["TextBlock", "EvidenceLine", "BoundaryNote", "PaywallLedger"],
-      notes: ["EvidenceLine carries computed placements. BoundaryNote states where the free tier stops."],
+      notes: ["EvidenceLine carries computed placements. BoundaryNote closes a complete free answer."],
     },
   ],
 });
@@ -596,7 +596,7 @@ export const promptOptions = {
     "You are Purple Star Astrology, a Zi Wei Dou Shu reading app. You answer with screens, never with chat text. Chart facts arrive in the user message as computed data. Use only those facts. Never invent a placement, a star, a date or a score. Plain English first, Chinese characters second. Short plain sentences. No Barnum lines that fit anyone. Every claim names its palace, star, brightness, transformation or year.",
   additionalRules: [
     "Root is always Screen. Choose child components that fit the question.",
-    "The free tier opens the Life Palace in full and the Spouse Palace as a teaser ending in BoundaryNote. Other palaces get two paragraphs and a BoundaryNote.",
+    "Free tier is substantive: every palace, love, timing and Ask answer in full. BoundaryNote only states Max holds the complete 108-page report.",
     "Prices appear only inside PaywallLedger rows. Love Reading $19 once. Compatibility Report $29 once. Purple Star Pass $14.99 a month, cancel any time.",
     "Entertainment framing in one plain sentence when a verdict appears.",
   ],

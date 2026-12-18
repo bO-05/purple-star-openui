@@ -388,7 +388,7 @@ let asyncTestsPassed = false;
   const errorResponse = () => new Response('data: {"error":{"message":"fixture plan limit reached","type":"limit_exceeded","code":429}}\n\n', {
     status: 200, headers: { "content-type": "text/event-stream" },
   });
-  const fixtureLang = 'root = Screen("FIXTURE", "Gateway screen", [])\n';
+  const fixtureLang = 'root = Screen("FIXTURE", "Gateway screen", [n0])\nn0 = TextBlock("Gateway text")\n';
 
   try {
     delete process.env.THESYS_API_KEY;
@@ -534,7 +534,7 @@ let asyncTestsPassed = false;
   assert.equal(nebius.endpoint, "https://api.tokenfactory.nebius.com/v1/chat/completions");
   assert.ok(nebius.model.length > 0, "nebius has a default model");
   assert.equal(resolveAskProvider({ LLM_PROVIDER: "mistral", MISTRAL_MODEL: "custom" }).model, "custom");
-  const cleaned = cleanOpenUiLang("junk\n```openui-lang\nroot = Screen([TextBlock(\"x\")])\n```");
+  const cleaned = cleanOpenUiLang("junk\n```openui-lang\nroot = Screen(\"A\",\"B\",[t1])\nt1 = TextBlock(\"x\")\n```");
   assert.ok(isValidLang(cleaned) && !cleaned.includes("junk") && !cleaned.includes("```"), "fences and preamble stripped");
   assert.equal(isValidLang(cleanOpenUiLang("no lang here")), false, "invalid Lang rejected for local fallback");
   const deduped = cleanOpenUiLang([

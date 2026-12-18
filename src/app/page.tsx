@@ -161,20 +161,23 @@ export default function Page() {
         acc += decoder.decode(value, { stream: true });
         // Coalesce re-parses to one per frame; chunks can arrive faster.
         if (acc.includes("root") && !raf) {
-          raf = requestAnimationFrame(() => { raf = 0; setLang(acc); });
+          raf = requestAnimationFrame(() => { raf = 0; if (abortRef.current === ctrl) setLang(acc); });
         }
       }
       if (raf) cancelAnimationFrame(raf);
-      if (acc.includes("root")) setLang(acc);
+      if (acc.includes("root") && abortRef.current === ctrl) setLang(acc);
       if (!acc.includes("root")) throw new Error("That screen did not load. Tap again.");
       if (cacheKey) screenCache.current.set(cacheKey, acc);
       if (intent === "chart") prefetch(b);
     } catch (err) {
-      if ((err as Error).name !== "AbortError") {
+      if (abortRef.current === ctrl && (err as Error).name !== "AbortError") {
         setError(err instanceof Error ? err.message : "Something failed. Check the birth inputs and try again.");
       }
     } finally {
-      setStreaming(false);
+      // Only the latest request owns loading state. A superseded Ask used to
+      // clear streaming while its replacement still ran, exposing the share
+      // button over a stale/blank answer (2026-12-19).
+      if (abortRef.current === ctrl) setStreaming(false);
       if (focusAnswer && !ctrl.signal.aborted) {
         // The tapped cell or button may have unmounted with the old screen.
         // Land focus on the new screen heading instead of losing it to body.
@@ -228,7 +231,7 @@ export default function Page() {
     if (event.type === "copied") setNotice("Verdict copied. Paste it anywhere.");
     if (event.type === "copy-failed") setNotice("The browser blocked copying. Screenshot the verdict card instead.");
     if (event.type.startsWith("buy-")) {
-      setNotice("Checkout opens on Whop at launch. This build shows the free tier and the honest prices. Nothing charges here.");
+      setNotice("Checkout opens at launch. Everything in this app stays free; paid rows are the complete report only. Nothing charges here.");
     }
   }, [ask, birth]);
 
@@ -521,6 +524,11 @@ export default function Page() {
           : "Answer rendered from OpenUI Lang."}
       </p>
 
+      {streaming && !lang.includes("root") ? (
+        <div className="answer-skeleton" role="status" aria-label="Loading your screen">
+          <p>Reading your chart…</p><span /><span /><span />
+        </div>
+      ) : null}
       <div id="answer" ref={answerRef} tabIndex={-1} aria-busy={streaming} style={{ opacity: streaming ? 0.45 : 1, pointerEvents: streaming ? "none" : undefined, transition: "opacity 160ms ease" }}>
       <Renderer
         response={lang || null}
@@ -569,7 +577,7 @@ export default function Page() {
 
       <footer className="foot">
         <p>Chart engine: Renhuai123/ziwei-doushu, MIT. Interpretation dataset CC BY 4.0 where used. Ni Haixia quotations stay out of the paid product. Traditional reading for reflection and entertainment.</p>
-        <p>Free chart, Life Palace open, Spouse teaser. Love Reading $19, Compatibility $29, Pass $14.99 a month on Whop at launch.</p>
+        <p>Free here in full: every palace, love, timing, and Ask. Max is the complete 108-page report only.</p>
       </footer>
     </div>
   );

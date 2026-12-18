@@ -1,8 +1,8 @@
 // Free-tier reading text, built from computed placements only.
 // Every paragraph names its palace, star, brightness or transformation first,
-// then says how it tends to show up in ordinary life. Paid depth stays paid:
-// the Spouse Palace stops at a stated boundary, other palaces give one
-// paragraph, and the full report lives in the subscription.
+// then says how it tends to show up in ordinary life. Free tier is
+// substantive: every palace, love, timing and Ask answer in full here.
+// Max holds only the complete 108-page report.
 import type { ChartFact, PalaceFact, StarFact } from "./chart";
 import { palaceByName, evidenceLine } from "./chart";
 
@@ -88,22 +88,13 @@ export function readPalace(chart: ChartFact, palaceName: string): PalaceReading 
     );
   }
 
-  let boundary = "";
-  let shown = paragraphs;
-  if (palaceName === "Spouse") {
-    shown = paragraphs.slice(0, 2);
-    boundary =
-      "The free chart stops here. The paid Love Reading opens the rest of this palace: who this person chooses, who lasts, the first 90 days, conflict and repair, and the years when partnership timing turns. $19 once, or inside the Pass.";
-  } else if (palaceName === "Life") {
-    boundary = "The Life Palace stays open in the free chart. The full report reads every palace with decade and annual timing, in the Pass at $14.99 a month.";
-  } else {
-    shown = paragraphs.slice(0, 2);
-    boundary = `The free chart gives the first part of the ${p.name} Palace. The full palace reading, with decade and annual timing, sits in the Pass at $14.99 a month.`;
-  }
+  const boundary = palaceName === "Spouse"
+    ? "That is the Spouse Palace in full, free. Max holds the complete 108-page report, every palace with decade and annual timing together."
+    : `That is the ${p.name} Palace in full, free. Max holds the complete 108-page report, every palace with decade and annual timing together.`;
   return {
     title: `${p.name} Palace ${p.zh}`,
     evidence: evidenceLine(p),
-    paragraphs: shown,
+    paragraphs,
     boundary,
   };
 }
@@ -229,7 +220,7 @@ export function compatAnswer(a: ChartFact, b: ChartFact): CompatAnswer {
         : "Thin overlap on the heavy placements. This pairing runs on effort and timing more than instinct.";
   return {
     verdict,
-    scoreLine: `Fit points ${points}, from these inputs only: ${inputs.length ? inputs.join("; ") : "no shared major stars in the five areas checked, no spouse-to-life matches"}. The paid report ranks every contact between the two charts.`,
+    scoreLine: `Fit points ${points}, from these inputs only: ${inputs.length ? inputs.join("; ") : "no shared major stars in the five areas checked, no spouse-to-life matches"}. Max holds the complete report for both charts.`,
     rows,
     evidence: [evidenceLine(palaceByName(a, "Spouse")), evidenceLine(palaceByName(b, "Spouse"))],
   };
@@ -355,4 +346,60 @@ export function customQuestionAnswer(chart: ChartFact, rawQuestion: string): Cus
   }
 
   return { topic, title: CUSTOM_TOPIC_TITLES[topic], question, verdict, claims };
+}
+
+// Year forecast, computed not sampled. A model asked "2027 forecast" with
+// only current-year facts invented months and palaces (2026-12-19). When the
+// question names a year, route.ts retargets the chart to that year and this
+// reads its yearly transit, the decade covering that year, and all twelve
+// monthly transits, ranked. Free tier gets the full year; Max keeps the
+// 108-page report, every palace in depth, and saved-people timing.
+export interface YearForecast {
+  year: number;
+  verdict: GroundedClaim;
+  claims: GroundedClaim[];
+  rankedMonths: { rank: number; month: string; why: string }[];
+  cautionMonth: { month: string; why: string } | null;
+}
+
+export function questionYear(question: string): number | null {
+  const m = question.match(/\b(20\d{2})\b/);
+  if (!m) return null;
+  const year = Number(m[1]);
+  return year >= 2025 && year <= 2035 ? year : null;
+}
+
+export function yearForecast(chart: ChartFact, year: number): YearForecast {
+  const yearly = chart.dailyAlmanac.yearly;
+  const birthYear = Number(chart.birthLine.slice(0, 4));
+  const nominalAge = year - birthYear + 1;
+  const decade = chart.decades.find((d) => nominalAge >= d.startAge && nominalAge <= d.endAge) ?? chart.decades.find((d) => d.current) ?? chart.decades[0];
+  const trans = yearly.transformations.map((t) => `${t.star} ${t.key}`).join(", ");
+  const verdict = groundedClaim(chart, yearly.palace,
+    `carries the ${year} yearly transit (${yearly.stemBranch}), so this palace sets the year's main stage${trans ? `, with ${trans}` : ""}`,
+    decade ? `It runs inside the ages ${decade.startAge} to ${decade.endAge} decade through the ${decade.palace} Palace, so judge ${year} as one year of that longer cycle, not a reset.` : `Judge ${year} against the longer decade cycle, not as a reset.`,
+    chart.dailyAlmanac.evidence[2]);
+  const claims = [
+    groundedClaim(chart, "Career", `shows how work and recognition move in ${year}`, "Put the year's biggest deliverable in a ranked month below, and keep the caution month for finishing, not launching."),
+    groundedClaim(chart, "Wealth", `shows where money gathers or leaks in ${year}`, "Review income and recurring costs in the strongest month, before committing to a larger purchase."),
+    groundedClaim(chart, "Spouse", `shows the partnership pattern ${year} keeps testing`, "Name the recurring dynamic early in the year and agree one specific change, instead of renegotiating it every month."),
+    groundedClaim(chart, "Health", `shows the energy budget ${year} runs on`, "Protect sleep and recovery in the caution month. Persistent symptoms belong with a qualified clinician, not a chart."),
+  ];
+  const score = (m: ChartFact["monthlyHoroscopes"][number]) => {
+    let s = 0;
+    for (const t of m.transformations) s += t.key.includes("Lu") ? 3 : t.key.includes("Ji") ? -3 : 2;
+    if (["Career", "Wealth", "Life", "Spouse"].includes(m.palace)) s += 1;
+    const palace = palaceByName(chart, m.palace);
+    if (palace.major.some((st) => st.brightness === "Prosperous" || st.brightness === "Temple")) s += 1;
+    return s;
+  };
+  const ranked = [...chart.monthlyHoroscopes].sort((a, b) => score(b) - score(a));
+  const why = (m: ChartFact["monthlyHoroscopes"][number]) =>
+    `${m.palace} Palace activated, ${m.stemBranch}${m.transformations.length ? `, ${m.transformations.map((t) => `${t.star} ${t.key}`).join(", ")}` : ""}. ${m.action}`;
+  const worst = ranked[ranked.length - 1];
+  return {
+    year, verdict, claims,
+    rankedMonths: ranked.slice(0, 3).map((m, i) => ({ rank: i + 1, month: m.monthLabel, why: why(m) })),
+    cautionMonth: worst && score(worst) < 0 ? { month: worst.monthLabel, why: why(worst) } : null,
+  };
 }

@@ -6,6 +6,7 @@ import { computeChart, type BirthInput } from "@/lib/chart";
 import { composeLang, type Intent } from "@/lib/compose";
 import { chatCompletionContent, gatewayChunks, gatewayContent } from "@/lib/gateway-stream";
 import { AskRateLimiter, cleanOpenUiLang, clientIp, isValidLang, resolveAskProvider, type AskProvider } from "@/lib/llm-provider";
+import { questionYear } from "@/lib/reading";
 import { generateSystemPrompt, type LibraryJSONSchema, type LibrarySpec } from "@openuidev/lang-core";
 import { OpenUIClient, type ChatAutofix } from "@openuidev/server";
 import spec from "@/generated/spec.json";
@@ -184,7 +185,11 @@ export async function POST(req: Request) {
     return Response.json({ error: "question is required for ask" }, { status: 400 });
   }
   try {
-    const chart = cachedChart(birth, body.targetDate, intent);
+    // A named year ("2027 forecast") retargets computation to that year and
+    // answers deterministically below: the model only had current-year facts
+    // and invented 2027 months/palaces (2026-12-19).
+    const askedYear = intent === "ask" ? questionYear(question) : null;
+    const chart = cachedChart(birth, askedYear ? `${askedYear}-06-15` : body.targetDate, intent);
     const other = body.otherBirth ? cachedChart(body.otherBirth, body.targetDate, "chart") : undefined;
     // Direct manipulation must preserve the exact selected transit and provisional-time controls.
     // Tapped screens are computed facts: compose locally, instantly, with
@@ -193,7 +198,7 @@ export async function POST(req: Request) {
     // Only free-text Ask goes to the model, with a hard timeout so a slow
     // Gateway falls back to the local answer instead of hanging the tap.
     let fallbackReason: FallbackReason = "not-ask";
-    if (intent === "ask") {
+    if (intent === "ask" && !askedYear) {
       if (!askLimiter.allow(clientIp(req))) {
         fallbackReason = "rate-limit";
       } else {

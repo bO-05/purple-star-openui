@@ -43,7 +43,7 @@ export function extractShareCard(lang: string): ShareCardData {
   return {
     name: centre[0] || "Your chart",
     bureau: centre[2] || "",
-    lifeStar: starPart || "Life Palace open in the free chart",
+    lifeStar: starPart || screen[1] || "Life Palace open in the free chart",
     evidence: lifeEvidence,
     verdict: verdictCard[1] || firstText || screen[1] || "Zi Wei Dou Shu, answered as screens.",
     url: SHARE_URL,
@@ -144,6 +144,9 @@ export function drawShareCard(canvas: HTMLCanvasElement, data: ShareCardData): v
 
 export async function shareCardPng(lang: string): Promise<"shared" | "downloaded"> {
   const data = extractShareCard(lang);
+  // Canvas draws with fallback fonts (or nothing legible) if webfonts have
+  // not loaded yet; that read as a blank PNG. Wait for fonts first.
+  try { await document.fonts.ready; } catch { /* draw anyway */ }
   const canvas = document.createElement("canvas");
   drawShareCard(canvas, data);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));

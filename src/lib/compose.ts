@@ -9,7 +9,7 @@
 import type { ChartFact, PalaceFact } from "./chart";
 import { GRID_ORDER, evidenceLine, palaceByName } from "./chart";
 import { DOUBLE_HOURS } from "./double-hours";
-import { readPalace, loveAnswer, compatAnswer, customQuestionAnswer } from "./reading";
+import { readPalace, loveAnswer, compatAnswer, customQuestionAnswer, questionYear, yearForecast } from "./reading";
 
 const q = (s: string) => JSON.stringify(s);
 
@@ -52,7 +52,7 @@ function grid(lang: Lang, chart: ChartFact): string {
   const byBranch = new Map(chart.palaces.map((p) => [p.branch, p]));
   const cellIds = GRID_ORDER.filter((b): b is number => b !== null).map((branch) => {
     const p = byBranch.get(branch)!;
-    const tag = p.isLife ? "Life · open" : p.name === "Spouse" ? "Teaser · free" : p.isCurrentDecade ? "current decade" : "free preview";
+    const tag = p.isLife ? "Life · open" : p.isCurrentDecade ? "current decade" : "open · free";
     return lang.add(
       `PalaceCell(${q(p.name)}, ${q(p.zh)}, ${q(p.branchZh)}, ${q(p.daXianAge ? `ages ${p.daXianAge[0]}-${p.daXianAge[1]}` : "")}, ${q(tag)}, ${starChips(lang, p)})`,
     );
@@ -75,9 +75,9 @@ function hourScrubber(lang: Lang, chart: ChartFact): string {
 
 function paywall(lang: Lang): string {
   const rows = [
-    ["01", "Love Reading", "The Spouse Palace opened in full. Who you choose, who lasts, first 90 days, conflict and repair, partnership timing by decade and year.", "$19", "Buy on Whop", "buy-love"],
-    ["02", "Compatibility Report", "Two charts read together. Ranked contacts with evidence, money and home fit, five years of pair timing, exercises for the two of you.", "$29", "Buy on Whop", "buy-compat"],
-    ["03", "Purple Star Pass", "Every palace in full, monthly timing, saved people, ask the chart. The complete report runs about 108 pages.", "$14.99/mo", "Start on Whop", "buy-pass"],
+    ["01", "Love Reading", "A written love report from this chart: who you choose, who lasts, first 90 days, conflict and repair, partnership timing.", "$19", "Buy on Whop", "buy-love"],
+    ["02", "Compatibility Report", "A written report for two charts: ranked contacts with evidence, money and home fit, five years of pair timing, exercises.", "$29", "Buy on Whop", "buy-compat"],
+    ["03", "Purple Star Pass", "The complete report, about 108 pages: every palace with decade and annual timing together, plus saved people.", "$14.99/mo", "Start on Whop", "buy-pass"],
   ].map((r) => lang.add(`LedgerRow(${r.map(q).join(", ")})`));
   return lang.add(
     `PaywallLedger(${q("Paid readings")}, ${q("One-time readings never start a subscription. The Pass renews monthly and cancels in two taps, keeping access to the end of the paid month. Checkout runs on Whop. Traditional reading for reflection and entertainment, not medical, financial or guaranteed advice.")}, [${rows.join(", ")}])`,
@@ -174,7 +174,7 @@ export function composeLang(intent: Intent, chart: ChartFact, arg: string, other
     const ranked = lang.add(`RankedContacts(${q("Contacts that carry the weight, ranked")}, [${rows.join(", ")}])`);
     const months = a.months.map((m) => lang.add(`MonthCell(${q(m.month)}, ${q(m.focus)}, ${q(m.action)}, ${q(m.transit)}, ${q(m.evidence)})`));
     const cal = lang.add(`TimingCalendar(${q(`Love timing, ${year} month by month`)}, [${months.join(", ")}])`);
-    const bound = lang.add(`BoundaryNote(${q("The free answer ends at the calendar. The paid Love Reading adds who you choose against who lasts, the first 90 days week by week, red and green flags from this chart, and decade timing. $19 once.")})`);
+    const bound = lang.add(`BoundaryNote(${q("That is the full free love answer: verdict, ranked contacts, and the twelve-month calendar. Max holds the complete 108-page report.")})`);
     return lang.screen("LOVE QUESTION", "Who lasts, and when", [v, ...evs, ranked, cal, bound]);
   }
   if (intent === "compat" && other) {
@@ -183,7 +183,7 @@ export function composeLang(intent: Intent, chart: ChartFact, arg: string, other
     const rows = c.rows.map((r) => lang.add(`MatrixRow(${q(r.area)}, ${q(r.a)}, ${q(r.b)}, ${q(r.read)})`));
     const matrix = lang.add(`CompatibilityMatrix(${q("Five areas, both charts")}, ${q(chart.name)}, ${q(other.name)}, [${rows.join(", ")}])`);
     const evs = c.evidence.map((e) => lang.add(`EvidenceLine(${q(e)})`));
-    const bound = lang.add(`BoundaryNote(${q("The free verdict checks five areas. The paid Compatibility Report ranks every contact between the two charts, adds money merging, home, family and five years of pair timing, with exercises. $29 once.")})`);
+    const bound = lang.add(`BoundaryNote(${q("That is the full free compatibility answer across five areas, inputs shown. Max holds the complete 108-page report for both charts.")})`);
     return lang.screen("COMPATIBILITY", `${chart.name} and ${other.name}`, [v, matrix, ...evs, bound]);
   }
   if (intent === "timing") {
@@ -203,6 +203,26 @@ export function composeLang(intent: Intent, chart: ChartFact, arg: string, other
     return lang.screen("TIMING QUESTION", "When things turn", [v, tl, cal]);
   }
   if (intent === "ask") {
+    const askedYear = questionYear(arg);
+    if (askedYear && chart.targetYear === askedYear && chart.monthlyHoroscopes.length === 12) {
+      const f = yearForecast(chart, askedYear);
+      const verdict = lang.add(`VerdictCard(${q(`${askedYear} FORECAST · YEARLY TRANSIT`)}, ${q(f.verdict.text)}, ${q("Computed from the yearly transit, the decade covering this year, and all twelve monthly transits. Traditional reading for reflection and entertainment.")})`);
+      const children = [verdict, lang.add(`EvidenceLine(${q(f.verdict.evidence)})`)];
+      for (const claim of f.claims) {
+        children.push(lang.add(`TextBlock(${q(claim.text)})`));
+        children.push(lang.add(`EvidenceLine(${q(claim.evidence)})`));
+      }
+      const rows = f.rankedMonths.map((r) => lang.add(`RankedRow(${r.rank}, ${q(r.month)}, ${q(r.why)})`));
+      if (f.cautionMonth) rows.push(lang.add(`RankedRow(${rows.length + 1}, ${q(`Caution: ${f.cautionMonth.month}`)}, ${q(f.cautionMonth.why)})`));
+      children.push(lang.add(`RankedContacts(${q(`Strongest months of ${askedYear}, ranked by computed transits`)}, [${rows.join(", ")}])`));
+      const months = chart.monthlyHoroscopes.map((m) => {
+        const transit = `${m.stemBranch} · ${m.transformations.map((t) => `${t.key} ${t.star}`).join(" · ")}`;
+        return lang.add(`MonthCell(${q(m.monthLabel)}, ${q(m.focus)}, ${q(m.action)}, ${q(transit)}, ${q(m.evidence)})`);
+      });
+      children.push(lang.add(`TimingCalendar(${q(`${askedYear}, twelve computed monthly palaces`)}, [${months.join(", ")}])`));
+      children.push(lang.add(`BoundaryNote(${q("That is the full free year: yearly transit, decade, ranked months, and the twelve-month calendar. The Pass adds every palace in depth, the complete 108-page report, and timing for saved people. $14.99 a month on Whop at launch.")})`));
+      return lang.screen(`ASK YOUR CHART · ${askedYear} FORECAST`, `${askedYear}, month by month`, children);
+    }
     const answer = customQuestionAnswer(chart, arg);
     const verdict = lang.add(`VerdictCard(${q(`YOUR QUESTION · ${answer.question}`)}, ${q(answer.verdict.text)}, ${q("Each reading paragraph has its computed placement beneath it. Traditional reading for reflection and entertainment.")})`);
     const verdictEvidence = lang.add(`EvidenceLine(${q(answer.verdict.evidence)})`);
@@ -214,6 +234,6 @@ export function composeLang(intent: Intent, chart: ChartFact, arg: string, other
     return lang.screen(`ASK YOUR CHART · ${answer.topic.toUpperCase()}`, answer.title, children);
   }
   const pw = paywall(lang);
-  const intro = lang.add(`TextBlock(${q("The free chart stays free. Paid readings open the palaces the free tier only previews. Prices sit in the buttons. Nothing here starts a subscription by accident.")})`);
+  const intro = lang.add(`TextBlock(${q("Everything in this app is substantive and free: every palace, love, timing, and Ask. Paid rows below are only the complete report and saved-people depth. Prices sit in the buttons. Nothing charges here.")})`);
   return lang.screen("PAID READINGS", "What the money buys", [intro, pw]);
 }

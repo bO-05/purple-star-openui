@@ -343,3 +343,7 @@ a:focus-visible, [tabindex="-1"]:focus-visible {
 .solo-panel h2 { font-size: 20px; margin-bottom: 6px; }
 .solo-panel p { color: var(--ink-2); max-width: 58ch; margin-bottom: 12px; }
 .solo-panel .chip { min-height: 48px; }
+.answer-skeleton{border:1px solid var(--ink,#1a1712);padding:24px;margin:16px 0;background:var(--paper,#f3eee3)}
+.answer-skeleton p{font-family:monospace;letter-spacing:.08em;text-transform:uppercase}
+.answer-skeleton span{display:block;height:14px;margin:14px 0;background:currentColor;opacity:.12}
+.answer-skeleton span:nth-child(3){width:72%}.answer-skeleton span:nth-child(4){width:48%}

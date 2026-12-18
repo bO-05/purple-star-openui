@@ -150,7 +150,16 @@ function dropDuplicateEvidence(body: string): string {
 }
 
 export function isValidLang(lang: string): boolean {
-  return /^root\s*=\s*Screen\(/m.test(lang);
+  if (!/^root\s*=\s*Screen\(/m.test(lang)) return false;
+  // Inline components inside root rendered as a blank screen in production
+  // (Nebius "2027 forecast", 2026-12-19). Require defined statement ids:
+  // root children must be ids, and every id must have its own statement.
+  const rootLine = lang.split("\n").find((l) => /^root\s*=/.test(l)) ?? "";
+  if (/\[\s*[A-Z]/.test(rootLine)) return false;
+  const defined = new Set([...lang.matchAll(/^([A-Za-z_]\w*)\s*=/gm)].map((m) => m[1]));
+  const childList = rootLine.match(/\[([^\]]*)\]/)?.[1] ?? "";
+  const children = childList.split(",").map((x) => x.trim()).filter(Boolean);
+  return children.length > 0 && children.every((id) => defined.has(id));
 }
 
 // Simple in-memory per-IP fixed-window limiter for Ask model calls. Over the
