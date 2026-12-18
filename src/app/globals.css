@@ -73,6 +73,13 @@ a:focus-visible, [tabindex="-1"]:focus-visible {
 .ask-input-row button { min-height: 48px; padding: 10px 18px; border-radius: 2px; background: var(--seal); color: var(--seal-ink); font-weight: 600; }
 .ask-input-row button:disabled { opacity: 0.55; cursor: not-allowed; }
 .stream-state { font-family: "IBM Plex Mono", monospace; font-size: 12px; color: var(--ink-2); padding: 10px 0; }
+.share-row { display: flex; align-items: center; gap: 12px; padding: 4px 0 12px; }
+.share-row button {
+  min-height: 48px; padding: 10px 18px; border: 1.5px solid var(--seal);
+  border-radius: 2px; color: var(--seal); font-weight: 600; background: var(--paper);
+}
+.share-row button:hover { background: var(--paper-2); }
+.share-row p { color: var(--ink-2); font-size: 13px; }
 .error {
   border: 1px solid var(--seal); color: var(--seal); padding: 12px 14px;
   margin-top: 12px; border-radius: 2px; background: var(--paper);

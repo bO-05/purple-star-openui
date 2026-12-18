@@ -10,6 +10,7 @@ import { parseAdapterSource, summarizeParseResult, type OpenUIAdapterSource } fr
 import type { BirthInput } from "@/lib/chart";
 import type { Intent } from "@/lib/compose";
 import { DOUBLE_HOURS } from "@/lib/double-hours";
+import { shareCardPng } from "@/lib/share-card";
 
 const CITIES = [
   { name: "Jakarta", longitude: 106.8456, utc: 420 },
@@ -524,6 +525,21 @@ export default function Page() {
         }}
       />
       </div>
+
+      {lang.includes("root") && !streaming ? (
+        <div className="share-row">
+          <button
+            type="button"
+            data-testid="share-card"
+            onClick={() => {
+              void shareCardPng(lang)
+                .then((how) => setNotice(how === "shared" ? "Share card sent. Your Life Palace, as a PNG." : "Share card downloaded as a PNG. Post it anywhere."))
+                .catch(() => setNotice("Card export failed in this browser. Screenshot the verdict instead."));
+            }}
+          >Share card PNG</button>
+          <p>Your Life Palace star and verdict on an almanac card, with the app address.</p>
+        </div>
+      ) : null}
 
       {showLang ? (
         <section className="lang-box" aria-label="OpenUI Lang source">

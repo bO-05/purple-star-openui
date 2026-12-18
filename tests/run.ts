@@ -17,6 +17,7 @@ import { astro } from "iztro";
 import { library } from "../src/lib/ziwei-library";
 import { gatewayContent, GatewayStreamError } from "../src/lib/gateway-stream";
 import { parseGeocodeOutput, utcOffsetForTimeZone } from "../src/lib/geocode";
+import { extractShareCard, wrapText } from "../src/lib/share-card";
 
 const birth = { name: "Example chart", year: 1996, month: 6, day: 15, clockHour: 10, clockMinute: 30, longitude: 106.8456, utcOffsetMinutes: 420, city: "Jakarta", gender: "female" as const };
 const partner = { name: "Partner example", year: 1995, month: 8, day: 9, clockHour: 14, clockMinute: 0, longitude: 106.8456, utcOffsetMinutes: 420, city: "Jakarta", gender: "male" as const };
@@ -529,6 +530,18 @@ let asyncTestsPassed = false;
   assert.equal(limiter.allow("1.2.3.4", 2000), false, "over limit blocked");
   assert.ok(limiter.allow("1.2.3.4", 61000), "window resets after a minute");
   console.log("Ask provider ok: gateway default, nebius/mistral env, Lang cleaning, per-IP rate limit");
+  // Share card: facts extracted from on-screen Lang, nothing invented.
+  const card = extractShareCard(composeLang("chart", chart, ""));
+  assert.equal(card.name, "Example chart", "card carries chart name");
+  assert.ok(card.bureau.includes("Bureau"), "card carries bureau");
+  assert.ok(card.lifeStar.length > 3 && !card.lifeStar.startsWith("Life Palace open"), "card carries computed Life Palace stars");
+  assert.ok(card.evidence.startsWith("Life Palace"), "card evidence is the Life Palace line");
+  assert.ok(card.verdict.length > 20, "card verdict from reading text");
+  assert.equal(card.url, "purple-star-openui.vercel.app");
+  const loveCard = extractShareCard(composeLang("love", chart, ""));
+  assert.ok(loveCard.verdict.length > 10, "love screen verdict card feeds share card");
+  assert.deepEqual(wrapText("one two three four", 7), ["one two", "three", "four"]);
+  console.log(`share card ok: Life stars "${card.lifeStar}", verdict ${card.verdict.length} chars`);
   asyncTestsPassed = true;
   console.log("ALL TESTS PASS");
 })().catch((error) => {
