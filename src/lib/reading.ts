@@ -225,7 +225,7 @@ export function compatAnswer(a: ChartFact, b: ChartFact): CompatAnswer {
     evidence: [evidenceLine(palaceByName(a, "Spouse")), evidenceLine(palaceByName(b, "Spouse"))],
   };
 }
-export type CustomQuestionTopic = "career" | "wealth" | "love" | "timing" | "health" | "general";
+export type CustomQuestionTopic = "career" | "wealth" | "love" | "timing" | "health" | "property" | "children" | "family" | "travel" | "study" | "general";
 
 export interface GroundedClaim {
   text: string;
@@ -246,16 +246,63 @@ const CUSTOM_TOPIC_TITLES: Record<CustomQuestionTopic, string> = {
   love: "The pattern your relationships repeat",
   timing: "What this period activates",
   health: "Energy and recovery in your chart",
+  property: "Home and property in your chart",
+  children: "Children in your chart",
+  family: "Family and parents in your chart",
+  travel: "Moving and life elsewhere in your chart",
+  study: "Study and qualifications in your chart",
   general: "Your chart, through this question",
 };
 
-function customQuestionTopic(question: string): CustomQuestionTopic {
-  if (/\b(career|job|work|workplace|promotion|boss|business|profession|role)\b/i.test(question)) return "career";
-  if (/\b(wealth|money|income|finance|finances|financial|savings?|invest(?:ing|ment)?|rich)\b/i.test(question)) return "wealth";
-  if (/\b(love|relationship|partner|romance|romantic|marriage|spouse|dating|patterns?|repeat(?:ing|s)?)\b/i.test(question)) return "love";
-  if (/\b(health|energy|stress|body|sleep|recovery|recover)\b/i.test(question)) return "health";
-  if (/\b(when|timing|month|year|decade|turns?|period|soon)\b/i.test(question)) return "timing";
+export function customQuestionTopic(question: string): CustomQuestionTopic {
+  const q = question.toLowerCase();
+  // Specific life areas first: "buy a house this month" is property, not
+  // timing; "move abroad for work" is travel, not generic career. The old
+  // order answered house questions through Travel and study through Life
+  // (audit 2026-12-19, 12 custom prompts).
+  if (/\b(house|home|property|apartment|flat|mortgage|rent|land|real estate)\b/.test(q)) return "property";
+  if (/\b(child|children|kid|kids|baby|pregnan\w*|fertility|son|daughter)\b/.test(q)) return "children";
+  if (/\b(parent|parents|mother|father|mom|dad|family|sibling|brother|sister)\b/.test(q)) return "family";
+  if (/\b(move abroad|moving abroad|relocat\w*|emigrat\w*|abroad|overseas|travel|visa|migrate|migration)\b/.test(q)) return "travel";
+  if (/\b(study|studying|school|university|degree|masters?|phd|exam|learn|learning|course|scholarship)\b/.test(q)) return "study";
+  if (/\b(health|energy|stress|body|sleep|recovery|recover|sick|illness|pain|anxiety|burnout)\b/.test(q)) return "health";
+  if (/\b(love|relationship|partner|romance|romantic|marriage|marry|spouse|dating|boyfriend|girlfriend|husband|wife|patterns?|repeat(?:ing|s)?|meet (?:my|a) (?:partner|wife|husband))\b/.test(q)) return "love";
+  if (/\b(wealth|money|income|salary|finance|finances|financial|savings?|save|debt|loan|invest(?:ing|ment)?|rich|business profit)\b/.test(q)) return "wealth";
+  if (/\b(career|job|work|workplace|promotion|boss|business|profession|role|quit|resign|startup|freelance|hire|fired|offer)\b/.test(q)) return "career";
+  if (/\b(when|timing|month|year|decade|turns?|period|soon|forecast)\b/.test(q)) return "timing";
   return "general";
+}
+
+// Alignment contract for model-written Ask screens. The verdict/first claim
+// must rest on the topic palace, and the screen must name the topic in its
+// own words (not only echo the question in the title).
+export const TOPIC_PALACES: Record<CustomQuestionTopic, string[]> = {
+  career: ["Career"], wealth: ["Wealth"], love: ["Spouse"], timing: ["Life"],
+  health: ["Health"], property: ["Property"], children: ["Children"],
+  family: ["Parents"], travel: ["Travel"], study: ["Parents", "Career"], general: ["Life"],
+};
+const TOPIC_WORDS: Record<CustomQuestionTopic, RegExp> = {
+  career: /career|job|work|business|role|promotion/i,
+  wealth: /wealth|money|income|savings|invest/i,
+  love: /love|partner|relationship|spouse|marriage/i,
+  timing: /month|year|decade|timing|period/i,
+  health: /health|energy|sleep|recovery|body/i,
+  property: /house|home|property|mortgage|rent/i,
+  children: /child|children|kid/i,
+  family: /parent|family|mother|father/i,
+  travel: /abroad|move|moving|travel|relocat|overseas/i,
+  study: /study|degree|school|university|exam|learn/i,
+  general: /./,
+};
+export function askAligned(lang: string, question: string): boolean {
+  const topic = customQuestionTopic(question);
+  if (topic === "general") return true;
+  const body = lang.split("\n").filter((l) => !l.startsWith("root =")).join("\n");
+  const palaces = TOPIC_PALACES[topic];
+  const palaceHit = palaces.some((name) => new RegExp(`${name} Palace`).test(body));
+  const evidence = body.match(/EvidenceLine\("([^"]+)"/g) ?? [];
+  const distinct = new Set(evidence).size;
+  return palaceHit && TOPIC_WORDS[topic].test(body) && distinct >= 2;
 }
 
 function groundedClaim(
@@ -338,6 +385,36 @@ export function customQuestionAnswer(chart: ChartFact, rawQuestion: string): Cus
     claims = [
       groundedClaim(chart, "Fortune", "shows the inner conditions that affect rest", "Protect a regular period of quiet before adding another demand."),
       groundedClaim(chart, "Life", "describes the personal rhythm behind daily habits", "Change one repeatable habit and observe its effect."),
+    ];
+  } else if (topic === "property") {
+    verdict = groundedClaim(chart, "Property", "sets whether home and property settle or churn", "Judge a house by monthly cost and the decade you are in, not by a single month.");
+    claims = [
+      groundedClaim(chart, "Wealth", "shows whether money can carry the purchase without strain", "Keep reserves after any deposit; a house that empties savings turns timing into pressure."),
+      groundedClaim(chart, "Fortune", "shows whether the home would actually feel restful", "Visit at the hour you would live there, not only at the viewing hour."),
+    ];
+  } else if (topic === "children") {
+    verdict = groundedClaim(chart, "Children", "describes the bond with children and what they draw from you", "Read this as relationship weather, never as a verdict on a child.");
+    claims = [
+      groundedClaim(chart, "Life", "sets the parenting instinct you bring", "Notice which of your own patterns you hand over without deciding to."),
+      groundedClaim(chart, "Fortune", "shows the inner reserves parenting spends", "Protect recovery time; children read exhaustion faster than words."),
+    ];
+  } else if (topic === "family") {
+    verdict = groundedClaim(chart, "Parents", "describes the family pattern you inherited and still negotiate", "Separate the inherited pattern from the present person before answering.");
+    claims = [
+      groundedClaim(chart, "Life", "sets how you hold your own line inside the family", "State one boundary plainly and keep it boringly consistent."),
+      groundedClaim(chart, "Siblings", "shows how peers and siblings carry family weight with you", "Do not let a sibling become the messenger for a parent conversation."),
+    ];
+  } else if (topic === "travel") {
+    verdict = groundedClaim(chart, "Travel", "describes life away from the birthplace and what movement unlocks", "Test the move with a defined period and a return option before burning bridges.");
+    claims = [
+      groundedClaim(chart, "Career", "shows whether work travels with you or must be rebuilt there", "Line up the first income source before the flight, not after landing."),
+      groundedClaim(chart, "Life", "sets how you adapt when the setting changes", "Keep one daily anchor from home while everything else changes."),
+    ];
+  } else if (topic === "study") {
+    verdict = groundedClaim(chart, "Parents", "carries teachers, credentials and institutions in this tradition", "Pick the qualification employers actually screen for, not the longest one.");
+    claims = [
+      groundedClaim(chart, "Career", "shows what the study must convert into", "Name the role the degree unlocks before enrolling."),
+      groundedClaim(chart, "Fortune", "shows the study rhythm you can sustain", "Short daily sessions beat weekend cramming for this chart."),
     ];
   } else {
     verdict = groundedClaim(chart, "Life", "sets the instinct behind this question", "Start with the pattern that repeats in ordinary situations, then choose one concrete response.");

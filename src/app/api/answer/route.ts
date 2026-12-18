@@ -6,7 +6,7 @@ import { computeChart, type BirthInput } from "@/lib/chart";
 import { composeLang, type Intent } from "@/lib/compose";
 import { chatCompletionContent, gatewayChunks, gatewayContent } from "@/lib/gateway-stream";
 import { AskRateLimiter, cleanOpenUiLang, clientIp, isValidLang, repairBrokenLang, resolveAskProvider, type AskProvider } from "@/lib/llm-provider";
-import { questionYear } from "@/lib/reading";
+import { askAligned, customQuestionTopic, TOPIC_PALACES, questionYear } from "@/lib/reading";
 import { createParser, generateSystemPrompt, type LibraryJSONSchema, type LibrarySpec } from "@openuidev/lang-core";
 import { OpenUIClient, type ChatAutofix } from "@openuidev/server";
 import spec from "@/generated/spec.json";
@@ -79,34 +79,14 @@ function bufferedResponse(lang: string, model: string, source: Source = "gateway
   return new Response(stream, { headers: adapterHeaders(source, model) });
 }
 
-async function directGatewayResponse(body: ReadableStream<Uint8Array>, model: string): Promise<Response | null> {
-  const content = gatewayContent(body);
-  let first: IteratorResult<string>;
-  try { first = await content.next(); } catch { return null; }
-  if (first.done || !first.value) return null;
-
-  const encoder = new TextEncoder();
-  const stream = new ReadableStream({
-    async start(controller) {
-      controller.enqueue(encoder.encode(first.value));
-      try {
-        for await (const chunk of content) controller.enqueue(encoder.encode(chunk));
-      } catch {
-        // A refusal after Lang reached the browser leaves the partial screen intact.
-      }
-      controller.close();
-    },
-  });
-  return new Response(stream, { headers: adapterHeaders("gateway", model) });
-}
-
-async function modelStream(req: AnswerRequest, facts: unknown, provider: AskProvider, signal?: AbortSignal): Promise<{ response: Response } | { reason: FallbackReason }> {
+async function modelStream(req: AnswerRequest, facts: unknown, provider: AskProvider, signal?: AbortSignal, correction = ""): Promise<{ response: Response } | { reason: FallbackReason }> {
   const apiKey = provider.apiKey;
   if (!apiKey) return { reason: "no-key" };
   const model = provider.model;
   const question = requestedQuestion(req);
+  const topic = customQuestionTopic(question);
   const askRules = req.intent === "ask"
-    ? `\nQuestion: ${question}\nReturn one bespoke screen for this question. Every interpretive VerdictCard and TextBlock must be immediately followed by EvidenceLine citing the exact computed palace, star and brightness from these facts. TextBlock interprets in its own words and never states the placement; EvidenceLine is the only place the placement sentence appears. Never repeat the same sentence in a TextBlock and its EvidenceLine. Each EvidenceLine must cite a distinct placement: never repeat the same palace and star twice, and vary palaces across the screen (for example Life, Career, Travel, Wealth, Fortune, or the current transit) so each claim rests on different computed evidence. Use only computed placements and never invent a palace, star, brightness or transit. Never use CompatibilityMatrix unless two different charts are in the facts; a single chart has no second person to compare. Keep the question visible as screen context, with no message history. Build a compact screen: 7 to 10 statements total, a VerdictCard, at least two TextBlocks each followed by its EvidenceLine, and one timing or ranked component only if it fits within 10 statements. Short lines, no padding. Output OpenUI Lang only, first line exactly root = Screen(...), no markdown, no explanation.`
+    ? `\nQuestion: ${question}\nTopic: ${topic}. The verdict and first claim must rest on the ${TOPIC_PALACES[topic].join(" or ")} Palace and answer this exact question, not a neighbouring topic.${correction}\nReturn one bespoke screen for this question. Every interpretive VerdictCard and TextBlock must be immediately followed by EvidenceLine citing the exact computed palace, star and brightness from these facts. TextBlock interprets in its own words and never states the placement; EvidenceLine is the only place the placement sentence appears. Never repeat the same sentence in a TextBlock and its EvidenceLine. Each EvidenceLine must cite a distinct placement: never repeat the same palace and star twice, and vary palaces across the screen (for example Life, Career, Travel, Wealth, Fortune, or the current transit) so each claim rests on different computed evidence. Use only computed placements and never invent a palace, star, brightness or transit. Never use CompatibilityMatrix unless two different charts are in the facts; a single chart has no second person to compare. Keep the question visible as screen context, with no message history. Build a compact screen: 7 to 10 statements total, a VerdictCard, at least two TextBlocks each followed by its EvidenceLine, and one timing or ranked component only if it fits within 10 statements. Short lines, no padding. Output OpenUI Lang only, first line exactly root = Screen(...), no markdown, no explanation.`
     : "";
   const messages = [
     { role: "system" as const, content: generateSystemPrompt({ cloud: true, library: librarySpec, promptOptions }) },
@@ -146,7 +126,7 @@ async function modelStream(req: AnswerRequest, facts: unknown, provider: AskProv
       return { reason: err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError") ? "timeout" : "network" };
     }
     const content = repairedLang(cleanOpenUiLang(raw));
-    return parsesClean(content) ? { response: bufferedResponse(content, model, provider.name) } : { reason: "invalid-lang" };
+    return parsesClean(content) && askAligned(content, question) ? { response: bufferedResponse(content, model, provider.name) } : { reason: "invalid-lang" };
   }
 
   const [autofixBody, directBody] = res.body.tee();
@@ -158,7 +138,7 @@ async function modelStream(req: AnswerRequest, facts: unknown, provider: AskProv
     const result = await fixed.result;
     const raw = result?.content ?? streamed;
     const content = repairedLang(cleanOpenUiLang(raw));
-    if (parsesClean(content)) {
+    if (parsesClean(content) && askAligned(content, question)) {
       void directBody.cancel().catch(() => undefined);
       return { response: bufferedResponse(content, model) };
     }
@@ -166,8 +146,14 @@ async function modelStream(req: AnswerRequest, facts: unknown, provider: AskProv
     // The untouched tee branch replays the same completion through direct SSE.
   }
 
-  const direct = await directGatewayResponse(directBody, model);
-  return direct ? { response: direct } : { reason: "invalid-lang" };
+  // Direct tee must pass the same alignment gate; streaming it unchecked
+  // would serve the exact off-topic screen Autofix just rejected.
+  let directRaw = "";
+  try { for await (const chunk of gatewayContent(directBody)) directRaw += chunk; } catch { return { reason: "invalid-lang" }; }
+  const directContent = repairedLang(cleanOpenUiLang(directRaw));
+  return parsesClean(directContent) && askAligned(directContent, question)
+    ? { response: bufferedResponse(directContent, model, "gateway") }
+    : { reason: "invalid-lang" };
 }
 
 const askLimiter = new AskRateLimiter(Number(process.env.ASK_RATE_LIMIT_PER_MIN) || 10);
@@ -257,7 +243,9 @@ export async function POST(req: Request) {
         // Buffered providers only: a Gateway billing refusal also surfaces as
         // invalid-lang and must never be retried.
         if (!("response" in result) && result.reason === "invalid-lang" && provider.name !== "gateway" && !signal.aborted) {
-          result = await modelStream(body, { chart: slim(chart), other: other ? slim(other) : undefined }, provider, signal).catch(() => ({ reason: "network" as const }));
+          const topic = customQuestionTopic(question);
+          result = await modelStream(body, { chart: slim(chart), other: other ? slim(other) : undefined }, provider, signal,
+            ` Previous attempt was rejected: malformed Lang or off-topic. Answer only "${question.trim()}" through the ${TOPIC_PALACES[topic].join(" or ")} Palace, with at least two distinct EvidenceLines.`).catch(() => ({ reason: "network" as const }));
         }
         if ("response" in result) return result.response;
         fallbackReason = result.reason;

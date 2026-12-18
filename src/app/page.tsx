@@ -244,7 +244,7 @@ export default function Page() {
   }, [notice, error]);
   useEffect(() => {
     if (!stepMounted.current) { stepMounted.current = true; return; }
-    stepHeadRef.current?.focus();
+    stepHeadRef.current?.focus({ preventScroll: true });
   }, [step]);
 
   // Any birth city, looked up server-side through Monid. The ten built-in
@@ -345,25 +345,21 @@ export default function Page() {
         {step === 1 ? (
           <div className="step">
             <h3 className="sr-only" ref={stepHeadRef} tabIndex={-1}>Step 2 of 3: birth double-hour</h3>
-            <p className="hint" id="hour-hint">Birth time works in double-hours. Pick the two-hour block you were born in. The block decides which palace becomes the Life Palace, so a wrong block moves the whole chart.</p>
+            <p className="hint" id="hour-hint">Birth time works in double-hours. Choosing a block only marks it; nothing rebuilds or scrolls until step 3 is done and you build the chart. Pick the two-hour block you were born in. The block decides which palace becomes the Life Palace, so a wrong block moves the whole chart.</p>
             <div className="chips" role="group" aria-label="Birth double-hour" aria-describedby="hour-hint">
               {DOUBLE_HOURS.map((d) => (
                 <button
                   key={d.label} type="button"
                   className={birth.clockHour === d.hour ? "chip chip-on" : "chip"}
                   aria-pressed={birth.clockHour === d.hour}
-                  onClick={() => { const next = { ...birth, clockHour: d.hour, clockMinute: 0, timeUnknown: false }; setBirth(next); void ask("chart", "", next); }}
+                  onClick={() => setBirth((b) => ({ ...b, clockHour: d.hour, clockMinute: 0, timeUnknown: false }))}
                 >{d.label}</button>
               ))}
               <button
                 type="button"
                 className={birth.clockHour < 0 ? "chip chip-on" : "chip"}
                 aria-pressed={birth.clockHour < 0}
-                onClick={() => {
-                  const next = { ...birth, clockHour: -1, clockMinute: 0, timeUnknown: true };
-                  setBirth(next);
-                  void ask("chart", "", next);
-                }}
+                onClick={() => setBirth((b) => ({ ...b, clockHour: -1, clockMinute: 0, timeUnknown: true }))}
               >I do not know</button>
             </div>
             {birth.clockHour < 0 ? (

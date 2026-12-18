@@ -300,7 +300,7 @@ let asyncTestsPassed = false;
   assert.equal(gatewayErrorMessage, "limit hit", "gateway error message surfaces verbatim");
   console.log("gateway-stream fixture ok: content reassembled, error chunk typed");
 
-  const { customQuestionAnswer } = await import("../src/lib/reading");
+  const { customQuestionAnswer, customQuestionTopic, askAligned } = await import("../src/lib/reading");
   for (const [topic, question] of askCases) {
     const answer = customQuestionAnswer(chart, question);
     assert.equal(answer.topic, topic, `reading routes ${topic} deterministically`);
@@ -325,7 +325,19 @@ let asyncTestsPassed = false;
       assert.ok(claim.evidence.includes("brightness"), `timing month ${month} retains star brightness even for an empty activated palace`);
     }
   }
-  console.log("custom reading ok: six deterministic routes with computed claim-level evidence");
+  // Alignment audit 2026-12-19: specific areas beat neighbouring topics.
+  for (const [q, topic] of [
+    ["Is this a good month to buy a house?", "property"],
+    ["Should I move abroad for work?", "travel"],
+    ["Will my children do well?", "children"],
+    ["How do I deal with my parents?", "family"],
+    ["Should I study for a masters degree?", "study"],
+    ["Should I quit my job and start a business?", "career"],
+    ["When will I meet my partner?", "love"],
+  ] as const) assert.equal(customQuestionTopic(q), topic, `topic routes: ${q}`);
+  assert.equal(askAligned('root = Screen("X","buy a house?",[v,e1,e2])\nv = VerdictCard("V","Travel Palace active, delay","n")\ne1 = EvidenceLine("Travel Palace: Tian Ji, Temple brightness")\ne2 = EvidenceLine("Career Palace: Tai Yang, Prosperous brightness")', "Is this a good month to buy a house?"), false, "house answer through Travel rejected");
+  assert.equal(askAligned('root = Screen("X","buy a house?",[v,e1,e2])\nv = VerdictCard("V","Property Palace sets the house terms","n")\ne1 = EvidenceLine("Property Palace: Tian Fu, Prosperous brightness")\ne2 = EvidenceLine("Wealth Palace: Wu Qu, Level brightness")', "Is this a good month to buy a house?"), true, "house answer through Property accepted");
+  console.log("custom reading ok: deterministic routes, topic alignment gate, computed claim-level evidence");
 
   const { readFileSync } = await import("node:fs");
   const componentSource = readFileSync("src/lib/ziwei-library.tsx", "utf8");
@@ -388,7 +400,7 @@ let asyncTestsPassed = false;
   const errorResponse = () => new Response('data: {"error":{"message":"fixture plan limit reached","type":"limit_exceeded","code":429}}\n\n', {
     status: 200, headers: { "content-type": "text/event-stream" },
   });
-  const fixtureLang = 'root = Screen("FIXTURE", "Gateway screen", [n0])\nn0 = TextBlock("Gateway text")\n';
+  const fixtureLang = 'root = Screen("FIXTURE", "Career screen", [n0, n1, n2])\nn0 = TextBlock("Career direction from the Career Palace")\nn1 = EvidenceLine("Career Palace: Tai Yang, Prosperous brightness")\nn2 = EvidenceLine("Life Palace: Ju Men, Prosperous brightness")\n';
 
   try {
     delete process.env.THESYS_API_KEY;
@@ -431,9 +443,8 @@ let asyncTestsPassed = false;
       return completionResponse(unrepairedLang);
     };
     const direct = await answerPOST(askRequest("Career shift this year?"));
-    assert.equal(direct.headers.get("x-openui-source"), "gateway", "Autofix failure falls back to direct Gateway SSE");
-    assert.equal(direct.headers.get("x-openui-model"), "google/gemini-3.6-flash-free", "direct Gateway model header");
-    assert.equal(await direct.text(), unrepairedLang, "direct fallback preserves the Gateway Lang");
+    assert.equal(direct.headers.get("x-openui-source"), "local", "broken direct Lang fails alignment/parse gate, local answers");
+    assert.ok((await direct.text()).includes("Career Palace"), "local fallback answers the career question");
     assert.equal(gatewayCalls, 1, "adapter fallback does not repeat the completion request");
     assert.equal(autofixCalls, 1, "failed repair makes one Autofix request");
 
