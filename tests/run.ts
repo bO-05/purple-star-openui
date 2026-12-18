@@ -555,6 +555,14 @@ let asyncTestsPassed = false;
   ].join("\n"));
   assert.ok(!nearDuped.includes("e1"), "EvidenceLine near-repeating the verdict placement is dropped");
   assert.ok(nearDuped.includes("e2") && nearDuped.includes("[v, t1, e2]"), "evidence adding a new placement is kept");
+  // Nebius emits one root statement with inline components; duplicates there
+  // must drop too (live Ask 2026-12-19 showed every EvidenceLine twice).
+  const inlineDuped = cleanOpenUiLang(
+    'root = Screen("ASK", "Career", [VerdictCard("VERDICT", "Tan Lang in Career Palace sets the terms.", "note"), EvidenceLine("Career Palace at noon: Tan Lang, Temple brightness."), EvidenceLine("Career Palace at noon: Tan Lang, Temple brightness."), TextBlock("Travel opens doors."), EvidenceLine("Travel Palace: Lian Zhen, Level brightness."), EvidenceLine("Travel Palace: Lian Zhen, Level brightness.")])',
+  );
+  assert.equal((inlineDuped.match(/Career Palace at noon/g) ?? []).length, 0, "inline evidence near-repeating the verdict drops, both copies");
+  assert.equal((inlineDuped.match(/Travel Palace: Lian Zhen/g) ?? []).length, 1, "inline duplicate evidence keeps exactly one copy");
+  assert.ok(!/,\s*,|\[,|,\]/.test(inlineDuped), "inline removal leaves no dangling commas");
   const limiter = new AskRateLimiter(2);
   assert.ok(limiter.allow("1.2.3.4", 0) && limiter.allow("1.2.3.4", 1000), "under limit allowed");
   assert.equal(limiter.allow("1.2.3.4", 2000), false, "over limit blocked");

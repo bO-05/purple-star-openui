@@ -73,50 +73,80 @@ function evidenceTokens(text: string): Set<string> {
   );
 }
 function dropDuplicateEvidence(body: string): string {
-  const lines = body.split("\n");
-  const stmt = /^\s*([A-Za-z_]\w*)\s*=\s*(TextBlock|EvidenceLine)\("((?:[^"\\]|\\.)*)"\)\s*$/;
-  const textBlocks = new Set<string>();
+  // Interpretive text anywhere, statement or inline: Nebius sometimes emits
+  // the whole screen as one root statement with inline components, so a
+  // line-statement-only pass misses its duplicates entirely (QA 2026-12-19,
+  // live Ask showed every EvidenceLine twice with "1 statement" telemetry).
   const interpretive: Set<string>[] = [];
-  for (const line of lines) {
-    const m = line.match(stmt);
-    if (m && m[2] === "TextBlock") {
-      textBlocks.add(m[3].trim().toLowerCase());
-      interpretive.push(evidenceTokens(m[3]));
-    } else if (/^\s*[A-Za-z_]\w*\s*=\s*VerdictCard\(/.test(line)) {
-      for (const quoted of line.matchAll(/"((?:[^"\\]|\\.)*)"/g)) {
-        interpretive.push(evidenceTokens(quoted[1]));
-      }
+  const interpretiveText = new Set<string>();
+  // Only short, placement-only interpretive lines make the citation a
+  // repeat; a longer reading paragraph keeps its evidence line beneath it.
+  const shortLine = (text: string) => text.trim().split(/\s+/).length <= 14;
+  for (const m of body.matchAll(/TextBlock\("((?:[^"\\]|\\.)*)"\)/g)) {
+    if (shortLine(m[1])) interpretive.push(evidenceTokens(m[1]));
+    interpretiveText.add(m[1].trim().toLowerCase());
+  }
+  for (const m of body.matchAll(/VerdictCard\(([^)]*)\)/g)) {
+    for (const quoted of m[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)) {
+      if (shortLine(quoted[1])) interpretive.push(evidenceTokens(quoted[1]));
     }
   }
-  const seenEvidence = new Set<string>();
-  const dropped: string[] = [];
-  const kept = lines.filter((line) => {
-    const m = line.match(stmt);
-    if (!m || m[2] !== "EvidenceLine") return true;
-    const key = m[3].trim().toLowerCase();
-    const tokens = evidenceTokens(m[3]);
-    const nearRepeat =
+  const isDuplicate = (text: string, seen: Set<string>): boolean => {
+    const key = text.trim().toLowerCase();
+    if (!key || interpretiveText.has(key) || seen.has(key)) return Boolean(key);
+    const tokens = evidenceTokens(text);
+    return (
       tokens.size >= 3 &&
       interpretive.some((other) => {
         let shared = 0;
         for (const token of tokens) if (other.has(token)) shared += 1;
         return shared / tokens.size >= 0.6;
-      });
-    if (key && (textBlocks.has(key) || seenEvidence.has(key) || nearRepeat)) {
-      dropped.push(m[1]);
-      return false;
+      })
+    );
+  };
+  // Walk every EvidenceLine occurrence in order. Statement occurrences drop
+  // their whole line plus child-list references; inline occurrences drop
+  // just the call and one adjacent comma.
+  const seen = new Set<string>();
+  const droppedNames: string[] = [];
+  const removals: [number, number][] = [];
+  for (const m of body.matchAll(/EvidenceLine\("((?:[^"\\]|\\.)*)"\)/g)) {
+    const at = m.index ?? 0;
+    const duplicate = isDuplicate(m[1], seen);
+    if (!duplicate) {
+      seen.add(m[1].trim().toLowerCase());
+      continue;
     }
-    if (key) seenEvidence.add(key);
-    return true;
-  });
-  let out = kept.join("\n");
-  for (const name of dropped) {
+    const lineStart = body.lastIndexOf("\n", at - 1) + 1;
+    const lineEnd = body.indexOf("\n", at);
+    const line = body.slice(lineStart, lineEnd < 0 ? body.length : lineEnd);
+    const stmt = line.match(/^\s*([A-Za-z_]\w*)\s*=\s*EvidenceLine\(/);
+    if (stmt && line.trimEnd().endsWith(")")) {
+      droppedNames.push(stmt[1]);
+      removals.push([lineStart, lineEnd < 0 ? body.length : lineEnd + 1]);
+    } else {
+      let from = at;
+      let to = at + m[0].length;
+      if (body[to] === ",") {
+        to += 1;
+        while (body[to] === " ") to += 1;
+      } else if (body[from - 1] === "," || (body[from - 2] === "," && body[from - 1] === " ")) {
+        from = body[from - 1] === "," ? from - 1 : from - 2;
+      }
+      removals.push([from, to]);
+    }
+  }
+  let out = body;
+  for (const [from, to] of removals.sort((a, b) => b[0] - a[0])) {
+    out = out.slice(0, from) + out.slice(to);
+  }
+  for (const name of droppedNames) {
     out = out
       .replace(new RegExp(`\\[\\s*${name}\\s*\\]`, "g"), "[]")
       .replace(new RegExp(`,\\s*${name}(?=[,\\]])`, "g"), "")
       .replace(new RegExp(`(?<=[\\[,])\\s*${name}\\s*,`, "g"), "");
   }
-  return out;
+  return out.trim();
 }
 
 export function isValidLang(lang: string): boolean {
