@@ -153,6 +153,14 @@ for (const month of chart.monthlyHoroscopes) {
   assert.ok(timingLang.includes(month.stemBranch), `timing includes computed ${month.monthLabel} transit`);
 }
 assert.ok(!/relationship|romance|Tired readings of a partner|Events there spill/i.test(timingLang), "timing screen has no relationship-only copy leak");
+// Regression (QA 2026-12-18): Love months must be the same computed monthly
+// transits Timing shows, not a rotation from the decade palace.
+const loveLang = composeLang("love", chart, "");
+assert.equal((loveLang.match(/MonthCell\(/g) ?? []).length, 12, "love Lang contains twelve months");
+for (const month of chart.monthlyHoroscopes) {
+  assert.ok(loveLang.includes(month.focus), `love includes computed ${month.monthLabel} focus matching timing`);
+  assert.ok(loveLang.includes(month.stemBranch), `love includes computed ${month.monthLabel} transit`);
+}
 console.log("today and timing Lang ok: dedicated components, real transits, general guidance");
 
 function assertInteractiveLang(label: string, lang: string) {

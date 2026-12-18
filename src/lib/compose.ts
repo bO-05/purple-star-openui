@@ -171,7 +171,7 @@ export function composeLang(intent: Intent, chart: ChartFact, arg: string, other
     const evs = a.evidence.map((e) => lang.add(`EvidenceLine(${q(e)})`));
     const rows = a.ranked.map((r) => lang.add(`RankedRow(${r.rank}, ${q(r.contact)}, ${q(r.why)})`));
     const ranked = lang.add(`RankedContacts(${q("Contacts that carry the weight, ranked")}, [${rows.join(", ")}])`);
-    const months = a.months.map((m) => lang.add(`MonthCell(${q(m.month)}, ${q(m.focus)}, ${q(m.action)}, "", "")`));
+    const months = a.months.map((m) => lang.add(`MonthCell(${q(m.month)}, ${q(m.focus)}, ${q(m.action)}, ${q(m.transit)}, ${q(m.evidence)})`));
     const cal = lang.add(`TimingCalendar(${q(`Love timing, ${year} month by month`)}, [${months.join(", ")}])`);
     const bound = lang.add(`BoundaryNote(${q("The free answer ends at the calendar. The paid Love Reading adds who you choose against who lasts, the first 90 days week by week, red and green flags from this chart, and decade timing. $19 once.")})`);
     return lang.screen("LOVE QUESTION", "Who lasts, and when", [v, ...evs, ranked, cal, bound]);

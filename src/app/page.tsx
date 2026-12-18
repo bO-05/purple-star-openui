@@ -513,7 +513,7 @@ export default function Page() {
         {streaming ? "Loading your screen…" : "Answer rendered from OpenUI Lang."}
       </p>
 
-      <div id="answer" ref={answerRef} tabIndex={-1} aria-busy={streaming}>
+      <div id="answer" ref={answerRef} tabIndex={-1} aria-busy={streaming} style={{ opacity: streaming ? 0.45 : 1, transition: "opacity 160ms ease" }}>
       <Renderer
         response={lang || null}
         library={library}

@@ -112,7 +112,7 @@ export interface LoveAnswer {
   verdict: string;
   evidence: string[];
   ranked: { rank: number; contact: string; why: string }[];
-  months: { month: string; focus: string; action: string }[];
+  months: { month: string; focus: string; action: string; transit: string; evidence: string }[];
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -136,20 +136,36 @@ export function loveAnswer(chart: ChartFact, year: number): LoveAnswer {
     })),
   ).sort((a, b) => b.weight - a.weight).slice(0, 5)
     .map((r, i) => ({ rank: i + 1, contact: r.contact, why: r.why }));
-  // Monthly focus rotates through palaces from the current decade palace.
-  const start = chart.palaces.findIndex((p) => p.isCurrentDecade);
-  const months = MONTHS.map((m, i) => {
-    const p = chart.palaces[(start + i) % 12];
-    return {
-      month: `${m} ${year}`,
-      focus: `${p.name} Palace ${p.zh}`,
-      action: p.name === "Spouse"
-        ? "Say the plain thing early. This month rewards direct answers."
-        : p.name === "Fortune"
-          ? "Rest before deciding. Tired readings of a partner are usually wrong."
-          : `Watch ${p.area}. Events there spill into the relationship this month.`,
-    };
-  });
+  // Love months are the same computed monthly transits Timing shows.
+  // (QA 2026-12-18: a decade-palace rotation here disagreed with Timing
+  // on all twelve months for the sample chart.)
+  const computed = chart.monthlyHoroscopes.filter((m) => m.year === year);
+  const months = computed.length === 12
+    ? computed.map((m) => {
+        const p = palaceByName(chart, m.palace);
+        return {
+          month: m.monthLabel,
+          focus: m.focus,
+          action: m.palace === "Spouse"
+            ? "Say the plain thing early. This month rewards direct answers."
+            : m.palace === "Fortune"
+              ? "Rest before deciding. Tired readings of a partner are usually wrong."
+              : `Watch ${p.area}. Events there spill into the relationship this month.`,
+          transit: `${m.stemBranch} · ${m.transformations.map((t) => `${t.key} ${t.star}`).join(" · ")}`,
+          evidence: m.evidence,
+        };
+      })
+    : MONTHS.map((m, i) => {
+        const start = chart.palaces.findIndex((p) => p.isCurrentDecade);
+        const p = chart.palaces[(start + i) % 12];
+        return {
+          month: `${m} ${year}`,
+          focus: `${p.name} Palace ${p.zh}`,
+          action: `Watch ${p.area}. Events there spill into the relationship this month.`,
+          transit: "",
+          evidence: "",
+        };
+      });
   return {
     verdict,
     evidence: [evidenceLine(spouse), evidenceLine(life), evidenceLine(fortune)],
