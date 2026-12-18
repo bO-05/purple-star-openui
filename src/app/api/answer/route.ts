@@ -5,6 +5,7 @@
 import { computeChart, type BirthInput } from "@/lib/chart";
 import { composeLang, type Intent } from "@/lib/compose";
 import { chatCompletionContent, gatewayChunks, gatewayContent } from "@/lib/gateway-stream";
+import { AskRateLimiter, cleanOpenUiLang, clientIp, isValidLang, resolveAskProvider, type AskProvider } from "@/lib/llm-provider";
 import { generateSystemPrompt, type LibraryJSONSchema, type LibrarySpec } from "@openuidev/lang-core";
 import { OpenUIClient, type ChatAutofix } from "@openuidev/server";
 import spec from "@/generated/spec.json";
@@ -24,7 +25,6 @@ interface AnswerRequest {
   targetDate?: string;
 }
 
-const DEFAULT_MODEL = "google/gemini-3.6-flash-free";
 const LOCAL_MODEL = "local-deterministic";
 const BASE_HEADERS = { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" };
 
@@ -33,8 +33,9 @@ function requestedQuestion(req: AnswerRequest): string {
   return typeof req.arg === "string" ? req.arg.trim() : "";
 }
 
-function adapterHeaders(source: "gateway-autofix" | "gateway" | "local", model: string): HeadersInit {
-  return { ...BASE_HEADERS, "x-openui-source": source, "x-openui-model": model, "x-openui-gateway": process.env.THESYS_API_KEY ? "configured" : "off" };
+type Source = "gateway-autofix" | "gateway" | "nebius" | "mistral" | "local";
+function adapterHeaders(source: Source, model: string): HeadersInit {
+  return { ...BASE_HEADERS, "x-openui-source": source, "x-openui-model": model, "x-openui-provider": resolveAskProvider().name, "x-openui-gateway": process.env.THESYS_API_KEY ? "configured" : "off" };
 }
 
 function streamLocal(lang: string): Response {
@@ -55,7 +56,7 @@ function streamLocal(lang: string): Response {
   return new Response(stream, { headers: adapterHeaders("local", LOCAL_MODEL) });
 }
 
-function bufferedResponse(lang: string, model: string): Response {
+function bufferedResponse(lang: string, model: string, source: Source = "gateway-autofix"): Response {
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     start(controller) {
@@ -63,7 +64,7 @@ function bufferedResponse(lang: string, model: string): Response {
       controller.close();
     },
   });
-  return new Response(stream, { headers: adapterHeaders("gateway-autofix", model) });
+  return new Response(stream, { headers: adapterHeaders(source, model) });
 }
 
 async function directGatewayResponse(body: ReadableStream<Uint8Array>, model: string): Promise<Response | null> {
@@ -87,10 +88,10 @@ async function directGatewayResponse(body: ReadableStream<Uint8Array>, model: st
   return new Response(stream, { headers: adapterHeaders("gateway", model) });
 }
 
-async function gatewayStream(req: AnswerRequest, facts: unknown, signal?: AbortSignal): Promise<Response | null> {
-  const apiKey = process.env.THESYS_API_KEY;
+async function modelStream(req: AnswerRequest, facts: unknown, provider: AskProvider, signal?: AbortSignal): Promise<Response | null> {
+  const apiKey = provider.apiKey;
   if (!apiKey) return null;
-  const model = process.env.OPENUI_MODEL || DEFAULT_MODEL;
+  const model = provider.model;
   const question = requestedQuestion(req);
   const askRules = req.intent === "ask"
     ? `\nQuestion: ${question}\nReturn one bespoke screen for this question. Every interpretive VerdictCard and TextBlock must be immediately followed by EvidenceLine citing the exact computed palace, star and brightness from these facts. Use only computed placements and never invent a palace, star, brightness or transit. Keep the question visible as screen context, with no message history.`
@@ -105,7 +106,7 @@ async function gatewayStream(req: AnswerRequest, facts: unknown, signal?: AbortS
 
   let res: Response;
   try {
-    res = await fetch("https://api.thesys.dev/v1/chat/completions", {
+    res = await fetch(provider.endpoint, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({ model, stream: true, messages }),
@@ -116,6 +117,19 @@ async function gatewayStream(req: AnswerRequest, facts: unknown, signal?: AbortS
   }
   if (!res.ok || !res.body) return null;
 
+  if (provider.name !== "gateway") {
+    // No Autofix off Gateway: buffer the streamed completion, strip wrappers,
+    // and only serve Lang with a valid Screen root. Else local fallback.
+    let raw = "";
+    try {
+      for await (const chunk of gatewayContent(res.body)) raw += chunk;
+    } catch {
+      return null;
+    }
+    const content = cleanOpenUiLang(raw);
+    return isValidLang(content) ? bufferedResponse(content, model, provider.name) : null;
+  }
+
   const [autofixBody, directBody] = res.body.tee();
   try {
     const autofix = new OpenUIClient({ apiKey }).chat.createAutofix({ library: librarySpec });
@@ -124,11 +138,8 @@ async function gatewayStream(req: AnswerRequest, facts: unknown, signal?: AbortS
     for await (const chunk of chatCompletionContent(fixed.chunks)) streamed += chunk;
     const result = await fixed.result;
     const raw = result?.content ?? streamed;
-    const content = raw
-      .replace(/^.*openui:content[^\n]*\n?/m, "")
-      .replace(/```(?:openui-lang)?\n?/g, "")
-      .trim() + "\n";
-    if (content && /^root\s*=\s*Screen\(/m.test(content)) {
+    const content = cleanOpenUiLang(raw);
+    if (isValidLang(content)) {
       void directBody.cancel().catch(() => undefined);
       return bufferedResponse(content, model);
     }
@@ -138,6 +149,8 @@ async function gatewayStream(req: AnswerRequest, facts: unknown, signal?: AbortS
 
   return directGatewayResponse(directBody, model);
 }
+
+const askLimiter = new AskRateLimiter(Number(process.env.ASK_RATE_LIMIT_PER_MIN) || 10);
 
 // Same birth inputs tap many screens; chart computation is the slow part.
 const chartCache = new Map<string, ReturnType<typeof computeChart>>();
@@ -176,10 +189,10 @@ export async function POST(req: Request) {
     // Only free-text Ask goes to the model, with a hard timeout so a slow
     // Gateway falls back to the local answer instead of hanging the tap.
     let fromModel: Response | null = null;
-    if (intent === "ask") {
+    if (intent === "ask" && askLimiter.allow(clientIp(req))) {
       const timeout = AbortSignal.timeout(12000);
       const signal = req.signal ? AbortSignal.any([req.signal, timeout]) : timeout;
-      fromModel = await gatewayStream(body, { chart, other }, signal).catch(() => null);
+      fromModel = await modelStream(body, { chart, other }, resolveAskProvider(), signal).catch(() => null);
     }
     if (fromModel) return fromModel;
     return streamLocal(composeLang(intent, chart, intent === "ask" ? question : body.arg ?? "", other));

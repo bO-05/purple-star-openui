@@ -7,6 +7,7 @@
 // 4. Free-tier boundary: Spouse reading stops, paid depth is not in the Lang.
 import assert from "node:assert";
 import { starZh } from "../src/lib/terms";
+import { AskRateLimiter, cleanOpenUiLang, isValidLang, resolveAskProvider } from "../src/lib/llm-provider";
 import { createParser, createStreamingParser } from "@openuidev/react-lang";
 import { computeChart, computeDailyAlmanac, computeMonthlyHoroscopes, type BirthInput } from "../src/lib/chart";
 import { composeLang, type Intent } from "../src/lib/compose";
@@ -511,6 +512,21 @@ let asyncTestsPassed = false;
     if (savedMonidKey === undefined) delete process.env.MONID_API_KEY;
     else process.env.MONID_API_KEY = savedMonidKey;
   }
+  // Alternate Ask providers: Gateway default, env selection, Lang cleaning, rate limit.
+  assert.equal(resolveAskProvider({}).name, "gateway", "gateway is the default provider");
+  assert.equal(resolveAskProvider({ LLM_PROVIDER: "bogus" }).name, "gateway", "unknown provider falls back to gateway");
+  const nebius = resolveAskProvider({ LLM_PROVIDER: "nebius" });
+  assert.equal(nebius.endpoint, "https://api.tokenfactory.nebius.com/v1/chat/completions");
+  assert.ok(nebius.model.length > 0, "nebius has a default model");
+  assert.equal(resolveAskProvider({ LLM_PROVIDER: "mistral", MISTRAL_MODEL: "custom" }).model, "custom");
+  const cleaned = cleanOpenUiLang("junk\n```openui-lang\nroot = Screen([TextBlock(\"x\")])\n```");
+  assert.ok(isValidLang(cleaned) && !cleaned.includes("junk") && !cleaned.includes("```"), "fences and preamble stripped");
+  assert.equal(isValidLang(cleanOpenUiLang("no lang here")), false, "invalid Lang rejected for local fallback");
+  const limiter = new AskRateLimiter(2);
+  assert.ok(limiter.allow("1.2.3.4", 0) && limiter.allow("1.2.3.4", 1000), "under limit allowed");
+  assert.equal(limiter.allow("1.2.3.4", 2000), false, "over limit blocked");
+  assert.ok(limiter.allow("1.2.3.4", 61000), "window resets after a minute");
+  console.log("Ask provider ok: gateway default, nebius/mistral env, Lang cleaning, per-IP rate limit");
   asyncTestsPassed = true;
   console.log("ALL TESTS PASS");
 })().catch((error) => {

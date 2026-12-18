@@ -39,6 +39,7 @@ Open http://localhost:3000.
 Copy `.env.example` to `.env.local` and fill in either key locally. Real environment files remain ignored. Keep both keys on the server and never expose them through browser code or a `NEXT_PUBLIC_` variable.
 
 - `THESYS_API_KEY` enables OpenUI Gateway and Autofix responses. Without it, the app uses its deterministic local composer and labels the response source as local.
+- `LLM_PROVIDER` selects the free-text Ask model provider: `gateway` (default, OpenUI Gateway via `THESYS_API_KEY`), `nebius` (Nebius Token Factory via `NEBIUS_API_KEY`, model override `NEBIUS_MODEL`), or `mistral` (via `MISTRAL_API_KEY`, model override `MISTRAL_MODEL`). Computed chart screens never call a model. Ask falls back to the local composer when the selected provider has no key, errors, times out, or returns invalid Lang. `ASK_RATE_LIMIT_PER_MIN` caps Ask model calls per IP per minute (default 10); over the cap the local answer is served.
 - `MONID_API_KEY` enables live lookup for additional birth cities. Built-in cities need no key. Without it, an additional-city lookup reports that it is not configured and preserves the selected built-in city rather than guessing coordinates.
 
 Provider use can incur charges under your own provider accounts. No key is required for local chart calculation, local screen composition, or the included tests.
