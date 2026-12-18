@@ -16,7 +16,10 @@ const CONFIG: Record<Exclude<AskProviderName, "gateway">, { endpoint: string; ke
     endpoint: "https://api.tokenfactory.nebius.com/v1/chat/completions",
     key: "NEBIUS_API_KEY",
     modelEnv: "NEBIUS_MODEL",
-    defaultModel: "Qwen/Qwen3-30B-A3B-Instruct-2507",
+    // Nemotron-3.5-Lightning: 314 tok/s listed on Nebius vs 70 for
+    // Qwen3-30B-A3B-Instruct-2507, $0.06/$0.24 per M tokens. Reasoning is
+    // disabled in the answer route so tokens go to Lang, not thinking.
+    defaultModel: "nvidia/Nemotron-3_5-Lightning",
   },
   mistral: {
     endpoint: "https://api.mistral.ai/v1/chat/completions",

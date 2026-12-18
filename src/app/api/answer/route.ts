@@ -110,7 +110,11 @@ async function modelStream(req: AnswerRequest, facts: unknown, provider: AskProv
     res = await fetch(provider.endpoint, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model, stream: true, messages, temperature: 0.2, max_tokens: 1400 }),
+      body: JSON.stringify({
+        model, stream: true, messages, temperature: 0.2, max_tokens: 1400,
+        // Nebius reasoning models think by default; Lang needs the budget.
+        ...(provider.name === "nebius" ? { chat_template_kwargs: { enable_thinking: false } } : {}),
+      }),
       signal,
     });
   } catch (err) {
