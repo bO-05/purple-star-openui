@@ -51,7 +51,43 @@ export function cleanOpenUiLang(raw: string): string {
     .replace(/```(?:openui-lang)?\n?/g, "");
   const rootAt = unfenced.search(/^root\s*=\s*Screen\(/m);
   const body = (rootAt >= 0 ? unfenced.slice(rootAt) : unfenced).trim();
-  return body ? body + "\n" : "";
+  return body ? dropDuplicateEvidence(body) + "\n" : "";
+}
+
+// Models sometimes copy the same placement sentence into both a TextBlock
+// and its EvidenceLine, so the answer reads every line twice (serif, then
+// mono). Drop an EvidenceLine whose text exactly repeats an earlier
+// TextBlock or EvidenceLine, and remove its variable from child lists so
+// no dangling reference reaches the Renderer.
+function dropDuplicateEvidence(body: string): string {
+  const lines = body.split("\n");
+  const stmt = /^\s*([A-Za-z_]\w*)\s*=\s*(TextBlock|EvidenceLine)\("((?:[^"\\]|\\.)*)"\)\s*$/;
+  const textBlocks = new Set<string>();
+  for (const line of lines) {
+    const m = line.match(stmt);
+    if (m && m[2] === "TextBlock") textBlocks.add(m[3].trim().toLowerCase());
+  }
+  const seenEvidence = new Set<string>();
+  const dropped: string[] = [];
+  const kept = lines.filter((line) => {
+    const m = line.match(stmt);
+    if (!m || m[2] !== "EvidenceLine") return true;
+    const key = m[3].trim().toLowerCase();
+    if (key && (textBlocks.has(key) || seenEvidence.has(key))) {
+      dropped.push(m[1]);
+      return false;
+    }
+    if (key) seenEvidence.add(key);
+    return true;
+  });
+  let out = kept.join("\n");
+  for (const name of dropped) {
+    out = out
+      .replace(new RegExp(`\\[\\s*${name}\\s*\\]`, "g"), "[]")
+      .replace(new RegExp(`,\\s*${name}(?=[,\\]])`, "g"), "")
+      .replace(new RegExp(`(?<=[\\[,])\\s*${name}\\s*,`, "g"), "");
+  }
+  return out;
 }
 
 export function isValidLang(lang: string): boolean {

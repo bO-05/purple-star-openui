@@ -376,6 +376,10 @@ export default function Page() {
                 onChange={(e) => {
                   const c = CITIES.find((x) => x.name === e.target.value)!;
                   setBirth((b) => ({ ...b, city: c.name, longitude: c.longitude, utcOffsetMinutes: c.utc }));
+                  // A built-in pick supersedes any earlier lookup, so its
+                  // query and confirmation must not linger as if still set.
+                  setCityQuery("");
+                  setCityStatus("");
                 }}
               >
                 {CITIES.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
@@ -510,10 +514,14 @@ export default function Page() {
       {error ? <p className="error" role="alert">{error}</p> : null}
       {notice ? <p className="error" role="status">{notice}</p> : null}
       <p className="stream-state" role="status">
-        {streaming ? "Loading your screen…" : "Answer rendered from OpenUI Lang."}
+        {streaming
+          ? lang.includes("root")
+            ? "Loading your new screen… the dimmed answer below is the previous one."
+            : "Loading your screen…"
+          : "Answer rendered from OpenUI Lang."}
       </p>
 
-      <div id="answer" ref={answerRef} tabIndex={-1} aria-busy={streaming} style={{ opacity: streaming ? 0.45 : 1, transition: "opacity 160ms ease" }}>
+      <div id="answer" ref={answerRef} tabIndex={-1} aria-busy={streaming} style={{ opacity: streaming ? 0.45 : 1, pointerEvents: streaming ? "none" : undefined, transition: "opacity 160ms ease" }}>
       <Renderer
         response={lang || null}
         library={library}

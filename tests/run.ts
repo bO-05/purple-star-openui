@@ -533,6 +533,15 @@ let asyncTestsPassed = false;
   const cleaned = cleanOpenUiLang("junk\n```openui-lang\nroot = Screen([TextBlock(\"x\")])\n```");
   assert.ok(isValidLang(cleaned) && !cleaned.includes("junk") && !cleaned.includes("```"), "fences and preamble stripped");
   assert.equal(isValidLang(cleanOpenUiLang("no lang here")), false, "invalid Lang rejected for local fallback");
+  const deduped = cleanOpenUiLang([
+    'root = Screen("ASK", "Career", [t1, e1, t2, e2])',
+    't1 = TextBlock("Your Career Palace holds Tan Lang.")',
+    'e1 = EvidenceLine("Your Career Palace holds Tan Lang.")',
+    't2 = TextBlock("Wealth builds through steady work.")',
+    'e2 = EvidenceLine("Wealth Palace: Wu Qu, Prosperous brightness.")',
+  ].join("\n"));
+  assert.ok(!deduped.includes("e1"), "EvidenceLine repeating its TextBlock is dropped with its reference");
+  assert.ok(deduped.includes("e2") && deduped.includes("[t1, t2, e2]"), "distinct evidence kept, child list intact");
   const limiter = new AskRateLimiter(2);
   assert.ok(limiter.allow("1.2.3.4", 0) && limiter.allow("1.2.3.4", 1000), "under limit allowed");
   assert.equal(limiter.allow("1.2.3.4", 2000), false, "over limit blocked");
