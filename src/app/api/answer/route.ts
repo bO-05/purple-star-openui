@@ -242,7 +242,14 @@ export async function POST(req: Request) {
             monthlyNow: slimTransit(c.monthlyHoroscopes[Number(c.targetDate.slice(5, 7)) - 1]),
           };
         };
-        const result = await modelStream(body, { chart: slim(chart), other: other ? slim(other) : undefined }, provider, signal).catch(() => ({ reason: "network" as const }));
+        let result = await modelStream(body, { chart: slim(chart), other: other ? slim(other) : undefined }, provider, signal).catch(() => ({ reason: "network" as const }));
+        // Malformed Lang is a coin flip per generation; one retry usually
+        // lands a clean live screen instead of dropping to local (QA 2026-12-19).
+        // Buffered providers only: a Gateway billing refusal also surfaces as
+        // invalid-lang and must never be retried.
+        if (!("response" in result) && result.reason === "invalid-lang" && provider.name !== "gateway" && !signal.aborted) {
+          result = await modelStream(body, { chart: slim(chart), other: other ? slim(other) : undefined }, provider, signal).catch(() => ({ reason: "network" as const }));
+        }
         if ("response" in result) return result.response;
         fallbackReason = result.reason;
       }
