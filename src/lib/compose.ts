@@ -97,7 +97,7 @@ export function composeLang(intent: Intent, chart: ChartFact, arg: string, other
     const children = [g];
     if (!chart.timeKnown) children.push(hourScrubber(lang, chart));
     children.push(ev, ...paras);
-    return lang.screen("YOUR CHART · COMPUTED, NOT SAMPLED", `${chart.name}, twelve palaces`, children);
+    return lang.screen(chart.name === "Example chart" ? "EXAMPLE CHART · COMPUTED, NOT SAMPLED" : "YOUR CHART · COMPUTED, NOT SAMPLED", `${chart.name}, twelve palaces`, children);
   }
   if (intent === "palace") {
     const r = readPalace(chart, chart.palaces.find((p) => p.name.toLowerCase() === (arg || "Life").replace(/ palace$/i, "").trim().toLowerCase())?.name ?? "Life");

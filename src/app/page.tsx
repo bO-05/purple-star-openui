@@ -131,13 +131,17 @@ export default function Page() {
     const cacheKey = intent === "ask" ? "" : JSON.stringify([intent, arg, b, other ?? null, localTargetDate()]);
     const cached = cacheKey ? screenCache.current.get(cacheKey) : undefined;
     if (cached) {
+      // Cached screens are computed locally; without this the indicator kept
+      // crediting Nebius for a pricing screen after a live Ask (QA 2026-12-19).
+      setAdapterSource("local");
+      setAdapterModel("local-deterministic");
       setLang(cached);
       setStreaming(false);
-      requestAnimationFrame(() => answerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      requestAnimationFrame(() => answerRef.current?.scrollIntoView({ behavior: "auto", block: "start" }));
       return;
     }
     setStreaming(true);
-    requestAnimationFrame(() => answerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    requestAnimationFrame(() => answerRef.current?.scrollIntoView({ behavior: "auto", block: "start" }));
     setTelemetry(summarizeParseResult(null));
     try {
       const res = await fetch("/api/answer", {
@@ -305,7 +309,7 @@ export default function Page() {
               ? "Live AI connected. Mistral wrote this screen. Chart screens compute instantly."
               : adapterSource === "pending"
                 ? "Checking the live AI connection… Chart screens compute instantly from your birth inputs."
-                : "Chart screens compute instantly. Ask answered on this device; live AI did not answer this screen."}
+                : "Computed screens are instant. This screen was answered on this device."}
       </p>
 
       <main>
@@ -443,7 +447,7 @@ export default function Page() {
                 const next = [...saved.filter((x) => JSON.stringify(x) !== JSON.stringify(birth)), birth].slice(-6);
                 setSaved(next); localStorage.setItem("ps-saved", JSON.stringify(next));
               }}>Save this person</button>
-              <button type="button" className="primary" onClick={() => void ask("chart")}>Build my chart</button>
+              <button type="button" className="primary" onClick={() => { const next = { ...birth, name: birth.name === "Example chart" ? "Your chart" : birth.name }; setBirth(next); void ask("chart", "", next); }}>Build my chart</button>
             </span>
           )}
         </div>
@@ -453,7 +457,7 @@ export default function Page() {
         <button type="button" aria-current={activeQ === "chart" ? "true" : undefined} onClick={() => void ask("chart")}>My chart</button>
         <button type="button" aria-current={activeQ === "today" ? "true" : undefined} onClick={() => void ask("today")}>Today&apos;s almanac</button>
         <button type="button" aria-current={activeQ === "love" ? "true" : undefined} onClick={() => void ask("love")}>Who lasts, and when?</button>
-        <button type="button" aria-current={activeQ === "compat" ? "true" : undefined} onClick={() => { if (hasPartner) { setSoloPrompt(false); void ask("compat", "", birth, partner); } else setSoloPrompt(true); }}>Are we compatible?</button>
+        <button type="button" aria-current={activeQ === "compat" ? "true" : undefined} onClick={() => { if (hasPartner) { setSoloPrompt(false); void ask("compat", "", birth, partner); } else { setActiveQ("compat"); setSoloPrompt(true); } }}>Are we compatible?</button>
         <button type="button" aria-current={activeQ === "timing" ? "true" : undefined} onClick={() => void ask("timing")}>When do things turn?</button>
         <button type="button" aria-current={activeQ === "paywall" ? "true" : undefined} onClick={() => void ask("paywall")}>Paid readings</button>
         <button type="button" className="ghost" onClick={() => setShowLang((s) => !s)} aria-pressed={showLang}>
@@ -508,8 +512,8 @@ export default function Page() {
           <div className="chips" role="group" aria-label="Solo readings">
             <button type="button" className="chip" onClick={() => { setSoloPrompt(false); void ask("chart"); }}>My chart</button>
             <button type="button" className="chip" onClick={() => { setSoloPrompt(false); void ask("timing"); }}>Timing</button>
-            <button type="button" className="chip" onClick={() => { setSoloPrompt(false); void ask("ask", "Career shift this year"); }}>Career</button>
-            <button type="button" className="chip" onClick={() => { setSoloPrompt(false); void ask("ask", "Health and energy this year"); }}>Health</button>
+            <button type="button" className="chip" onClick={() => { setSoloPrompt(false); setQuestion("Career shift this year"); void ask("ask", "Career shift this year"); }}>Career</button>
+            <button type="button" className="chip" onClick={() => { setSoloPrompt(false); setQuestion("Health and energy this year"); void ask("ask", "Health and energy this year"); }}>Health</button>
             <button type="button" className="chip" onClick={() => { setHasPartner(true); setSoloPrompt(false); setStep(0); }}>Add a partner</button>
           </div>
         </section>
@@ -567,7 +571,7 @@ export default function Page() {
             <span data-testid="openui-statement-count">{telemetry.statements} {telemetry.statements === 1 ? "statement" : "statements"}</span>
             <span data-testid="openui-component-count">{telemetry.components} components</span>
             <span data-testid="openui-root-status">{telemetry.root ? `${telemetry.root} root parsed` : "Root component pending"}</span>
-            <span className={telemetry.errors ? "lang-errors" : ""} data-testid="openui-parse-errors">{telemetry.errors} parse errors</span>
+            <span className={telemetry.errors ? "lang-errors" : ""} data-testid="openui-parse-errors">{telemetry.errors} parse {telemetry.errors === 1 ? "error" : "errors"}</span>
           </div>
           <pre data-testid="openui-raw-lang">{lang}</pre>
         </section>

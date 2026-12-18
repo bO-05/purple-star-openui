@@ -563,6 +563,17 @@ let asyncTestsPassed = false;
   assert.equal((inlineDuped.match(/Career Palace at noon/g) ?? []).length, 0, "inline evidence near-repeating the verdict drops, both copies");
   assert.equal((inlineDuped.match(/Travel Palace: Lian Zhen/g) ?? []).length, 1, "inline duplicate evidence keeps exactly one copy");
   assert.ok(!/,\s*,|\[,|,\]/.test(inlineDuped), "inline removal leaves no dangling commas");
+  // Single-chart Ask inventing a self-vs-self matrix (QA 2026-12-19: empty
+  // "You / You" block, 1 parse error) drops the matrix, keeps the answer.
+  const selfMatrix = cleanOpenUiLang([
+    'root = Screen("ASK", "Career focus 2026", [v, m, t1])',
+    'v = VerdictCard("VERDICT", "Career sets the terms.", "note")',
+    'm = CompatibilityMatrix("Five areas", "You", "You", [r1])',
+    't1 = TextBlock("Travel opens doors.")',
+  ].join("\n"));
+  assert.ok(!selfMatrix.includes("CompatibilityMatrix") && isValidLang(selfMatrix), "self-vs-self matrix dropped, answer stays valid");
+  assert.equal(isValidLang('root = Screen("A", "B", [t1])\nt1 = RankedContacts("x", [missing])'), false, "undefined child reference rejected for local fallback");
+  assert.ok(composeLang("chart", chart, "").includes("EXAMPLE CHART"), "example chart kicker does not claim your chart");
   const limiter = new AskRateLimiter(2);
   assert.ok(limiter.allow("1.2.3.4", 0) && limiter.allow("1.2.3.4", 1000), "under limit allowed");
   assert.equal(limiter.allow("1.2.3.4", 2000), false, "over limit blocked");

@@ -51,7 +51,7 @@ export function cleanOpenUiLang(raw: string): string {
     .replace(/```(?:openui-lang)?\n?/g, "");
   const rootAt = unfenced.search(/^root\s*=\s*Screen\(/m);
   const body = (rootAt >= 0 ? unfenced.slice(rootAt) : unfenced).trim();
-  return body ? dropDuplicateEvidence(body) + "\n" : "";
+  return body ? dropBrokenMatrix(dropDuplicateEvidence(body)) + "\n" : "";
 }
 
 // Models sometimes copy the same placement sentence into both a TextBlock
@@ -149,6 +149,31 @@ function dropDuplicateEvidence(body: string): string {
   return out.trim();
 }
 
+// A single-chart Ask sometimes invents a CompatibilityMatrix comparing the
+// user with themselves ("You / You", empty rows, 1 parse error, QA
+// 2026-12-19). Drop a matrix whose two names match, whose row list is empty,
+// or whose rows were never defined; the rest of the answer stands.
+function dropBrokenMatrix(body: string): string {
+  const defined = new Set([...body.matchAll(/^([A-Za-z_]\w*)\s*=/gm)].map((m) => m[1]));
+  const dropped: string[] = [];
+  const kept = body.split("\n").filter((line) => {
+    const m = line.match(/^\s*([A-Za-z_]\w*)\s*=\s*CompatibilityMatrix\("((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)",\s*\[([^\]]*)\]\)\s*$/);
+    if (!m) return true;
+    const rows = m[5].split(",").map((x) => x.trim()).filter(Boolean);
+    const broken = m[3].trim().toLowerCase() === m[4].trim().toLowerCase() || rows.length === 0 || rows.some((r) => !defined.has(r));
+    if (broken) dropped.push(m[1]);
+    return !broken;
+  });
+  let out = kept.join("\n");
+  for (const name of dropped) {
+    out = out
+      .replace(new RegExp(`\\[\\s*${name}\\s*\\]`, "g"), "[]")
+      .replace(new RegExp(`,\\s*${name}(?=[,\\]])`, "g"), "")
+      .replace(new RegExp(`(?<=[\\[,])\\s*${name}\\s*,`, "g"), "");
+  }
+  return out.trim();
+}
+
 export function isValidLang(lang: string): boolean {
   if (!/^root\s*=\s*Screen\(/m.test(lang)) return false;
   // Inline components inside root rendered as a blank screen in production
@@ -159,7 +184,15 @@ export function isValidLang(lang: string): boolean {
   const defined = new Set([...lang.matchAll(/^([A-Za-z_]\w*)\s*=/gm)].map((m) => m[1]));
   const childList = rootLine.match(/\[([^\]]*)\]/)?.[1] ?? "";
   const children = childList.split(",").map((x) => x.trim()).filter(Boolean);
-  return children.length > 0 && children.every((id) => defined.has(id));
+  if (!(children.length > 0 && children.every((id) => defined.has(id)))) return false;
+  // Any other child list referencing an undefined id renders a parse error
+  // and an empty block (QA 2026-12-19); fall back to the local answer.
+  const unquoted = lang.replace(/"((?:[^"\\]|\\.)*)"/g, '""');
+  for (const list of unquoted.matchAll(/\[([^\]]*)\]/g)) {
+    const refs = list[1].split(",").map((x) => x.trim()).filter((x) => /^[A-Za-z_]\w*$/.test(x));
+    if (refs.some((id) => !defined.has(id))) return false;
+  }
+  return true;
 }
 
 // Simple in-memory per-IP fixed-window limiter for Ask model calls. Over the
