@@ -360,7 +360,7 @@ let asyncTestsPassed = false;
   assert.ok(pageSource.includes('onClick={() => { setQuestion(prompt); void ask("ask", prompt); }}'), "Ask chips use the shared cancellation path");
   assert.ok(pageSource.includes('if (submitted) void ask("ask", submitted);'), "custom questions use the shared cancellation path");
   assert.ok(pageSource.includes('hidden={soloPrompt && !hasPartner}'), "solo compat panel hides the previous article instead of stacking above it");
-  assert.ok(pageSource.includes("setSoloPrompt(false);\n    setError(\"\");"), "every ask() clears the solo panel so nav/preset/custom screens are not hidden behind it");
+  assert.ok(pageSource.includes("setSoloPrompt(false);\n    setScreenBirth(b);\n    setError(\"\");"), "every ask() clears the solo panel so nav/preset/custom screens are not hidden behind it");
   assert.ok(pageSource.includes('ref={soloRef}'), "solo compat panel takes scroll and focus when it opens");
   // QA 2026-12-19 09:44: future birth date read "Age now -71"; a long
   // unbroken Ask question echoed in the kicker overflowed the page 929px.
@@ -405,9 +405,18 @@ let asyncTestsPassed = false;
   // off-screen below the Ask bar.
   assert.ok(pageSource.includes('setHasPartner(false); setDateError(""); setPartnerStale(false);'), "Just me clears the partner date error and stale note");
   assert.ok(pageSource.includes("the compatibility reading below is for the previous date"), "changing the partner date marks the compat reading stale");
+  // QA 2026-12-19 14:44: changing your own date/gender after building
+  // left the old chart marked current; only the partner date was noted.
+  assert.ok(pageSource.includes("setScreenBirth(b);"), "every ask() records the birth inputs its screen was computed for");
+  assert.ok(pageSource.includes("the reading below is still for the previous inputs"), "changing your own birth inputs marks the reading stale until rebuilt");
   assert.ok(pageSource.includes('if (focusAnswer) answerRef.current?.querySelector<HTMLElement>(".screen-title")?.focus();'), "cached screens land focus on the new title like streamed ones");
   assert.ok(pageSource.includes("{saveNotice ?"), "save feedback renders inside the birth form where Save was tapped");
+  // QA 2026-12-19 13:44: buy/copy/share notice rendered above the
+  // answer, off-screen on mobile at tap time; the button looked dead.
+  assert.ok(pageSource.includes('className="error notice-bar"'), "buy/copy/share feedback renders in the fixed notice bar, visible at tap time");
+  assert.ok(pageSource.includes('aria-label="Dismiss notice"'), "notice bar can be dismissed instead of covering content");
   const cssSource = readFileSync("src/app/globals.css", "utf8");
+  assert.match(cssSource, /\.notice-bar \{[^}]*position: fixed/, "notice bar stays in the viewport wherever the tap happened");
   assert.match(cssSource, /\.kicker \{[^}]*overflow-wrap: anywhere/, "kicker wraps long unbroken questions instead of overflowing");
   assert.match(cssSource, /\.chip \{[^}]*max-width: 100%; overflow-wrap: anywhere/, "chips wrap long unbroken saved names instead of overflowing");
   assert.match(cssSource, /\.step input, \.step select \{\n  \/\*[^*]*\*\/\n  width: 100%; min-width: 0;/, "long looked-up city names cannot widen the select past the viewport");

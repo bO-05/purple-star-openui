@@ -116,6 +116,11 @@ export default function Page() {
   // (QA 2026-12-19 13:14).
   const [saveNotice, setSaveNotice] = useState("");
   const [partnerStale, setPartnerStale] = useState(false);
+  // Birth inputs the screen below was actually computed for. Changing
+  // your own date/hour/city/gender after building left the old chart
+  // marked current with no word it was stale; only the partner date
+  // had a stale note (QA 2026-12-19 14:44).
+  const [screenBirth, setScreenBirth] = useState<BirthInput>(EXAMPLE);
   const [hasPartner, setHasPartner] = useState(false);
   const [soloPrompt, setSoloPrompt] = useState(false);
   const [cityQuery, setCityQuery] = useState("");
@@ -175,6 +180,7 @@ export default function Page() {
     // that screen behind it (nav, preset, and custom Ask all dead-ended
     // on "No partner?" until a solo-panel chip was tapped, QA 2026-12-19).
     setSoloPrompt(false);
+    setScreenBirth(b);
     setError("");
     setNotice("");
     setActiveQ(intent);
@@ -298,8 +304,17 @@ export default function Page() {
   useEffect(() => {
     // Errors scroll into view; notices (share confirmation) must not yank
     // the page away from the button the user just tapped (QA 2026-12-19).
-    if (error) document.querySelector(".error")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (error) document.querySelector(".error:not(.notice-bar)")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [error]);
+  useEffect(() => {
+    // Notices render as a fixed bottom bar: buy/copy/share feedback used
+    // to land above the answer, off-screen on mobile at tap time, so the
+    // button looked dead (QA 2026-12-19 13:44). Expire so the bar never
+    // covers content for long; the dismiss button clears it sooner.
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(""), 9000);
+    return () => clearTimeout(t);
+  }, [notice]);
   useEffect(() => {
     if (!stepMounted.current) { stepMounted.current = true; return; }
     stepHeadRef.current?.focus({ preventScroll: true });
@@ -586,6 +601,9 @@ export default function Page() {
           )}
         </div>
         {saveNotice ? <p className="hint" role="status">{saveNotice}</p> : null}
+        {JSON.stringify({ ...birth, name: "" }) !== JSON.stringify({ ...screenBirth, name: "" }) ? (
+          <p className="hint" role="status">Birth inputs changed, so the reading below is still for the previous inputs. Tap Build my chart on step 3, or any question, to update it.</p>
+        ) : null}
       </section>
 
       <nav className="questions" aria-label="Questions">
@@ -654,7 +672,12 @@ export default function Page() {
         </section>
       ) : null}
       {error ? <p className="error" role="alert">{error}</p> : null}
-      {notice ? <p className="error" role="status">{notice}</p> : null}
+      {notice ? (
+        <p className="error notice-bar" role="status">
+          <span>{notice}</span>
+          <button type="button" aria-label="Dismiss notice" onClick={() => setNotice("")}>×</button>
+        </p>
+      ) : null}
       {soloPrompt && !hasPartner ? null : (
       <p className="stream-state" role="status">
         {streaming

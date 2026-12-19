@@ -84,6 +84,16 @@ a:focus-visible, [tabindex="-1"]:focus-visible {
   border: 1px solid var(--seal); color: var(--seal); padding: 12px 14px;
   margin-top: 12px; border-radius: 2px; background: var(--paper);
 }
+/* Buy/copy/share feedback: fixed so it is visible wherever the tap
+   happened, instead of above the answer off-screen (QA 2026-12-19). */
+.notice-bar {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px;
+  width: min(1008px, calc(100vw - 32px)); z-index: 20; margin-top: 0;
+  display: flex; align-items: flex-start; gap: 12px;
+  box-shadow: 0 8px 24px rgba(26, 23, 18, 0.25);
+}
+.notice-bar span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.notice-bar button { flex: none; min-width: 48px; min-height: 48px; margin: -12px -14px -12px 0; font-size: 20px; color: var(--seal); }
 
 /* Screen */
 .screen { padding: 8px 0 24px; animation: rise 180ms ease-out; }
