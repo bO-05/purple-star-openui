@@ -1,8 +1,29 @@
 # Purple Star Astrology
 
-Purple Star Astrology turns Zi Wei Dou Shu birth data into interactive OpenUI screens. A deterministic chart engine calculates the twelve palaces, stars, transformations, and timing cycles. Each interpretive claim cites the computed chart facts behind it.
+Try it live: https://purple-star-openui.vercel.app
+Burn The Chat entry, vote here: https://www.burnthechat.com/leaderboard/?project=129140f9-61d3-478d-a62a-4e0589b8bc64
 
-Traditional astrology is presented for reflection and entertainment. It is not medical, financial, or guaranteed advice.
+Enter a birth date, double-hour block and city by tapping. A charting
+engine computes the twelve Zi Wei Dou Shu palaces on the server, with
+true-solar-time correction, and the answer arrives as interface: a
+palace register grid, a verdict card with ranked contacts, a decade
+timeline, a twelve-month calendar. There is no chat thread.
+
+Monid powers the any-city birth lookup, returning the longitude and
+the UTC offset in force on the birth date, so charts outside the
+built-in cities still get true solar time.
+
+The model writes OpenUI Lang from a nineteen-component Zi Wei library.
+Chart facts come from the engine, never from the model. Answers lead
+in plain English, name the classical pattern when one is present, and
+every claim carries an evidence line naming its palace, star and
+brightness. Computed screens render instantly. Free-text Ask is
+model-backed; the indicator at the top of the app says whether a
+screen was answered live or on this device. Tap "Show OpenUI Lang"
+to read the lines behind any screen.
+
+Traditional astrology is presented for reflection and entertainment.
+It is not medical, financial, or guaranteed advice.
 
 ## What the app does
 

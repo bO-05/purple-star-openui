@@ -450,6 +450,10 @@ let asyncTestsPassed = false;
     ["Will I win the lottery?", "wealth"],
     ["Should I sell my car?", "property"],
     ["I want to write a book, does my chart support it?", "career"],
+    // QA 2026-12-20 05:14 (judge question): "meet someone serious in 2027"
+    // fell to the yearly-transit Health lead; it is a love question.
+    ["Will I meet someone serious in 2027?", "love"],
+    ["When will I meet someone?", "love"],
   ] as const) assert.equal(customQuestionTopic(q), topic, `topic routes: ${q}`);
   assert.equal(askAligned('root = Screen("X","buy a house?",[v,e1,e2])\nv = VerdictCard("V","Travel Palace active, delay","n")\ne1 = EvidenceLine("Travel Palace: Tian Ji, Temple brightness")\ne2 = EvidenceLine("Career Palace: Tai Yang, Prosperous brightness")', "Is this a good month to buy a house?"), false, "house answer through Travel rejected");
   assert.equal(askAligned('root = Screen("X","buy a house?",[v,e1,e2])\nv = VerdictCard("V","Property Palace sets the house terms","n")\ne1 = EvidenceLine("Property Palace: Tian Fu, Prosperous brightness")\ne2 = EvidenceLine("Wealth Palace: Wu Qu, Level brightness")', "Is this a good month to buy a house?"), true, "house answer through Property accepted");
