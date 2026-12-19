@@ -334,6 +334,35 @@ let asyncTestsPassed = false;
     ["Should I study for a masters degree?", "study"],
     ["Should I quit my job and start a business?", "career"],
     ["When will I meet my partner?", "love"],
+    // QA 2026-12-19 18:14: Indonesian Asks routed to general (Life).
+    ["Apakah saya sebaiknya membeli rumah tahun ini?", "property"],
+    ["Bagaimana karier saya tahun depan?", "career"],
+    ["Bagaimana kesehatan saya?", "health"],
+    ["Kapan saya bertemu jodoh?", "love"],
+    ["Apakah uang saya cukup untuk investasi?", "wealth"],
+    ["Jurusan kuliah apa yang cocok untuk saya?", "study"],
+    ["Apakah saya sebaiknya merantau ke luar negeri?", "travel"],
+    // QA 2026-12-19 18:44: career idioms with property words, and
+    // Indonesian possessive suffixes (-ku/-mu/-nya) on topic nouns.
+    ["Should I work from home or go back to the office for my job?", "career"],
+    ["How do I land a job this year?", "career"],
+    ["Bagaimana kesehatanku belakangan ini?", "health"],
+    ["Apakah rumahku sebaiknya dijual?", "property"],
+    ["Bagaimana masa depan anakku?", "children"],
+    ["Kenapa uangku selalu habis?", "wealth"],
+    ["Apakah kariernya akan naik?", "career"],
+    ["Kapan jodohku datang?", "love"],
+    // QA 2026-12-19 19:14: Indonesian compounds (rumah sakit/tangga,
+    // pindah kerja, anak perusahaan) + wedding/divorce/doctor/hospital.
+    ["Apakah saya perlu ke rumah sakit untuk keluhan ini?", "health"],
+    ["Bagaimana rumah tangga saya ke depan?", "love"],
+    ["Apakah sebaiknya saya pindah kerja sekarang?", "career"],
+    ["Bagaimana prospek anak perusahaan tempat saya bekerja?", "career"],
+    ["Will my wedding go well for us?", "love"],
+    ["Should I get a divorce?", "love"],
+    ["Should I see a doctor about this?", "health"],
+    ["Will the hospital treatment help me?", "health"],
+    ["Apakah sebaiknya pindah ke luar negeri?", "travel"],
   ] as const) assert.equal(customQuestionTopic(q), topic, `topic routes: ${q}`);
   assert.equal(askAligned('root = Screen("X","buy a house?",[v,e1,e2])\nv = VerdictCard("V","Travel Palace active, delay","n")\ne1 = EvidenceLine("Travel Palace: Tian Ji, Temple brightness")\ne2 = EvidenceLine("Career Palace: Tai Yang, Prosperous brightness")', "Is this a good month to buy a house?"), false, "house answer through Travel rejected");
   assert.equal(askAligned('root = Screen("X","buy a house?",[v,e1,e2])\nv = VerdictCard("V","Property Palace sets the house terms","n")\ne1 = EvidenceLine("Property Palace: Tian Fu, Prosperous brightness")\ne2 = EvidenceLine("Wealth Palace: Wu Qu, Level brightness")', "Is this a good month to buy a house?"), true, "house answer through Property accepted");

@@ -260,16 +260,33 @@ export function customQuestionTopic(question: string): CustomQuestionTopic {
   // timing; "move abroad for work" is travel, not generic career. The old
   // order answered house questions through Travel and study through Life
   // (audit 2026-12-19, 12 custom prompts).
-  if (/\b(house|home|property|apartment|flat|mortgage|rent|land|real estate)\b/.test(q)) return "property";
-  if (/\b(child|children|kid|kids|baby|pregnan\w*|fertility|son|daughter)\b/.test(q)) return "children";
-  if (/\b(parent|parents|mother|father|mom|dad|family|sibling|brother|sister)\b/.test(q)) return "family";
-  if (/\b(move abroad|moving abroad|relocat\w*|emigrat\w*|abroad|overseas|travel|visa|migrate|migration)\b/.test(q)) return "travel";
-  if (/\b(study|studying|school|university|degree|masters?|phd|exam|learn|learning|course|scholarship)\b/.test(q)) return "study";
-  if (/\b(health|energy|stress|body|sleep|recovery|recover|sick|illness|pain|anxiety|burnout)\b/.test(q)) return "health";
-  if (/\b(love|relationship|partner|romance|romantic|marriage|marry|spouse|dating|boyfriend|girlfriend|husband|wife|patterns?|repeat(?:ing|s)?|meet (?:my|a) (?:partner|wife|husband))\b/.test(q)) return "love";
-  if (/\b(wealth|money|income|salary|finance|finances|financial|savings?|save|debt|loan|invest(?:ing|ment)?|rich|business profit)\b/.test(q)) return "wealth";
-  if (/\b(career|job|work|workplace|promotion|boss|business|profession|role|quit|resign|startup|freelance|hire|fired|offer)\b/.test(q)) return "career";
-  if (/\b(when|timing|month|year|decade|turns?|period|soon|forecast)\b/.test(q)) return "timing";
+  // Indonesian keywords alongside English: "membeli rumah" and
+  // "kesehatan saya" routed to general (Life) before this, so an
+  // Indonesian Ask got a misaligned palace (QA 2026-12-19 18:14).
+  // Career idioms containing property words: "work from home" and
+  // "land a job" routed to Property before this (QA 2026-12-19 18:44).
+  if (/\b(work(?:ing)? from home|home office|land (?:a|the|my) (?:job|role|offer|position))\b/.test(q)) return "career";
+  // Indonesian compounds whose head noun misroutes (QA 2026-12-19 19:14):
+  // rumah sakit = hospital (not property), rumah tangga = household/
+  // marriage (not property), pindah kerja/kantor = change jobs (not
+  // travel), anak perusahaan = subsidiary (not children).
+  if (/\brumah sakit\b/.test(q)) return "health";
+  if (/\brumah tangga\b/.test(q)) return "love";
+  if (/\b(pindah (?:kerja|kantor)|anak perusahaan)\b/.test(q)) return "career";
+  // Indonesian possessive suffixes -ku/-mu/-nya attach to the noun
+  // (kesehatanku, rumahku, anakku, uangku) and broke the trailing
+  // word boundary, dropping those Asks to general (QA 2026-12-19 18:44).
+  const id = "(?:ku|mu|nya)?";
+  if (new RegExp(`\\b(house|home|property|apartment|flat|mortgage|rent|land|real estate|(?:rumah|apartemen|properti|tanah|sewa|kos)${id}|kpr)\\b`).test(q)) return "property";
+  if (new RegExp(`\\b(child|children|kid|kids|baby|pregnan\\w*|fertility|son|daughter|(?:anak|bayi|kehamilan)${id}|hamil)\\b`).test(q)) return "children";
+  if (new RegExp(`\\b(parent|parents|mother|father|mom|dad|family|sibling|brother|sister|orang tua|(?:ibu|ayah|keluarga|kakak|adik|saudara)${id})\\b`).test(q)) return "family";
+  if (new RegExp(`\\b(move abroad|moving abroad|relocat\\w*|emigrat\\w*|abroad|overseas|travel|visa|migrate|migration|pindah|luar negeri|merantau|(?:perjalanan|wisata)${id})\\b`).test(q)) return "travel";
+  if (new RegExp(`\\b(study|studying|school|university|degree|masters?|phd|exam|learn|learning|course|scholarship|(?:kuliah|sekolah|ujian|beasiswa|jurusan|wisuda)${id}|belajar)\\b`).test(q)) return "study";
+  if (new RegExp(`\\b(health|energy|stress|body|sleep|recovery|recover|sick|illness|pain|anxiety|burnout|doctor|hospital|treatment|(?:kesehatan|badan|energi|nyeri)${id}|sehat|sakit|tidur|lelah|stres|cemas)\\b`).test(q)) return "health";
+  if (new RegExp(`\\b(love|relationship|partner|romance|romantic|marriage|marry|spouse|dating|boyfriend|girlfriend|husband|wife|wedding|divorce|patterns?|repeat(?:ing|s)?|meet (?:my|a) (?:partner|wife|husband)|(?:cinta|pasangan|pacar|pernikahan|jodoh|hubungan|suami|istri)${id}|menikah)\\b`).test(q)) return "love";
+  if (new RegExp(`\\b(wealth|money|income|salary|finance|finances|financial|savings?|save|debt|loan|invest(?:ing|ment)?|rich|business profit|(?:uang|gaji|penghasilan|tabungan|utang|pinjaman|investasi|rezeki|keuangan)${id}|kaya)\\b`).test(q)) return "wealth";
+  if (new RegExp(`\\b(career|job|work|workplace|promotion|boss|business|profession|role|quit|resign|startup|freelance|hire|fired|offer|(?:karier|pekerjaan|bos|promosi|usaha|bisnis|kantor)${id}|kerja|bekerja)\\b`).test(q)) return "career";
+  if (new RegExp(`\\b(when|timing|month|year|decade|turns?|period|soon|forecast|kapan|(?:waktu|tahun|bulan)${id})\\b`).test(q)) return "timing";
   return "general";
 }
 
@@ -282,16 +299,16 @@ export const TOPIC_PALACES: Record<CustomQuestionTopic, string[]> = {
   family: ["Parents"], travel: ["Travel"], study: ["Parents", "Career"], general: ["Life"],
 };
 const TOPIC_WORDS: Record<CustomQuestionTopic, RegExp> = {
-  career: /career|job|work|business|role|promotion/i,
-  wealth: /wealth|money|income|savings|invest/i,
-  love: /love|partner|relationship|spouse|marriage/i,
-  timing: /month|year|decade|timing|period/i,
-  health: /health|energy|sleep|recovery|body/i,
-  property: /house|home|property|mortgage|rent/i,
-  children: /child|children|kid/i,
-  family: /parent|family|mother|father/i,
-  travel: /abroad|move|moving|travel|relocat|overseas/i,
-  study: /study|degree|school|university|exam|learn/i,
+  career: /career|job|work|business|role|promotion|karier|kerja|pekerjaan|usaha|bisnis/i,
+  wealth: /wealth|money|income|savings|invest|uang|gaji|tabungan|rezeki/i,
+  love: /love|partner|relationship|spouse|marriage|wedding|divorce|cinta|pasangan|jodoh|menikah|rumah tangga/i,
+  timing: /month|year|decade|timing|period|bulan|tahun|waktu/i,
+  health: /health|energy|sleep|recovery|body|doctor|hospital|kesehatan|sehat|tidur|energi|rumah sakit/i,
+  property: /house|home|property|mortgage|rent|rumah|properti|tanah/i,
+  children: /child|children|kid|anak|bayi/i,
+  family: /parent|family|mother|father|orang tua|ibu|ayah|keluarga/i,
+  travel: /abroad|move|moving|travel|relocat|overseas|pindah|merantau|perjalanan/i,
+  study: /study|degree|school|university|exam|learn|kuliah|belajar|ujian/i,
   general: /./,
 };
 export function askAligned(lang: string, question: string): boolean {
