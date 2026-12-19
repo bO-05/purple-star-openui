@@ -9,7 +9,7 @@ import { library } from "@/lib/ziwei-library";
 import { parseAdapterSource, summarizeParseResult, type OpenUIAdapterSource } from "@/lib/inspector";
 import type { BirthInput } from "@/lib/chart";
 import type { Intent } from "@/lib/compose";
-import { DOUBLE_HOURS } from "@/lib/double-hours";
+import { DOUBLE_HOURS, doubleHourForClock } from "@/lib/double-hours";
 import { shareCardPng } from "@/lib/share-card";
 
 const CITIES = [
@@ -58,6 +58,37 @@ function localTargetDate(): string {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
+// Saved people come from localStorage, which can hold stale or malformed
+// shapes from an older build. Keep only entries that are complete, in-range
+// BirthInputs; anything else is dropped instead of rendering
+// "-undefined-undefined" chips or crashing the page (QA 2026-12-19 10:14:
+// a non-array or null entry blanked the whole app).
+function parseSavedPeople(raw: string): BirthInput[] {
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return []; }
+  if (!Array.isArray(parsed)) return [];
+  const valid = (p: unknown): p is BirthInput => {
+    if (!p || typeof p !== "object") return false;
+    const b = p as Record<string, unknown>;
+    const intIn = (v: unknown, lo: number, hi: number) =>
+      typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
+    if (typeof b.name !== "string" || !b.name.trim()) return false;
+    if (!intIn(b.year, 1000, 9999) || !intIn(b.month, 1, 12) || !intIn(b.day, 1, 31)) return false;
+    const probe = new Date(Date.UTC(b.year as number, (b.month as number) - 1, b.day as number));
+    if (probe.getUTCFullYear() !== b.year || probe.getUTCMonth() !== (b.month as number) - 1 || probe.getUTCDate() !== b.day) return false;
+    // A saved future person bypassed the date-input rejection and loaded a
+    // chart dated 2099 (QA 2026-12-19 11:44); same rule as applyDate.
+    const stamp = `${b.year}-${String(b.month).padStart(2, "0")}-${String(b.day).padStart(2, "0")}`;
+    if (stamp > localTargetDate()) return false;
+    if (!intIn(b.clockHour, -1, 23) || !intIn(b.clockMinute, 0, 59)) return false;
+    if (typeof b.longitude !== "number" || !Number.isFinite(b.longitude) || b.longitude < -180 || b.longitude > 180) return false;
+    if (!intIn(b.utcOffsetMinutes, -720, 840)) return false;
+    if (typeof b.city !== "string" || !b.city.trim()) return false;
+    return b.gender === "male" || b.gender === "female";
+  };
+  return parsed.filter(valid).slice(-6);
+}
+
 export default function Page() {
   const [birth, setBirth] = useState<BirthInput>(EXAMPLE);
   const [partner, setPartner] = useState<BirthInput>(EXAMPLE_PARTNER);
@@ -78,11 +109,19 @@ export default function Page() {
   const [step, setStep] = useState(0);
   const [date, setDate] = useState("1996-06-15");
   const [partnerDate, setPartnerDate] = useState("1995-08-09");
+  const [dateError, setDateError] = useState("");
+  // Save feedback rendered inside the birth form, where Save was tapped.
+  // It used to go to the notice below the Ask bar, off-screen on mobile
+  // at tap time, so a cap drop or blocked save looked silent
+  // (QA 2026-12-19 13:14).
+  const [saveNotice, setSaveNotice] = useState("");
+  const [partnerStale, setPartnerStale] = useState(false);
   const [hasPartner, setHasPartner] = useState(false);
   const [soloPrompt, setSoloPrompt] = useState(false);
   const [cityQuery, setCityQuery] = useState("");
   const [cityStatus, setCityStatus] = useState("");
   const [cityBusy, setCityBusy] = useState(false);
+  const [lookedUpCity, setLookedUpCity] = useState("");
   // Saved people live in localStorage, an external store. Reading through
   // useSyncExternalStore keeps server and first client render identical.
   const savedRaw = useSyncExternalStore(
@@ -91,9 +130,15 @@ export default function Page() {
     () => "[]",
   );
   const [savedOverride, setSavedOverride] = useState<BirthInput[] | null>(null);
-  const saved: BirthInput[] = savedOverride ?? (() => { try { return JSON.parse(savedRaw) as BirthInput[]; } catch { return []; } })();
+  const saved: BirthInput[] = savedOverride ?? parseSavedPeople(savedRaw);
   const setSaved = setSavedOverride;
   const abortRef = useRef<AbortController | null>(null);
+  // City-lookup generation: a built-in pick or saved load supersedes any
+  // lookup still in flight, whose late result must not override that pick
+  // (QA 2026-12-19 11:44: London pick was replaced by the late lookup).
+  const cityGenRef = useRef(0);
+  const dateRef = useRef(date);
+  useEffect(() => { dateRef.current = date; }, [date]);
   const screenCache = useRef(new Map<string, string>());
   const updateAdapter = useCallback((headers: Headers) => {
     setAdapterSource(parseAdapterSource(headers.get("x-openui-source")));
@@ -142,7 +187,13 @@ export default function Page() {
       setAdapterModel("local-deterministic");
       setLang(cached);
       setStreaming(false);
-      requestAnimationFrame(() => answerRef.current?.scrollIntoView({ behavior: "auto", block: "start" }));
+      requestAnimationFrame(() => {
+        answerRef.current?.scrollIntoView({ behavior: "auto", block: "start" });
+        // Cached screens skipped the focus move uncached ones make, so
+        // keyboard/screen-reader users stayed on the nav button while
+        // the screen changed under them (QA 2026-12-19 13:14).
+        if (focusAnswer) answerRef.current?.querySelector<HTMLElement>(".screen-title")?.focus();
+      });
       return;
     }
     setStreaming(true);
@@ -267,24 +318,35 @@ export default function Page() {
   // Any birth city, looked up server-side through Monid. The ten built-in
   // cities stay as the offline fallback; a failed lookup keeps the city
   // already chosen and says so, instead of guessing a longitude.
-  const lookupCity = async () => {
-    const query = cityQuery.trim();
-    if (query.length < 2 || cityBusy) return;
+  const lookupCity = async (queryOverride?: string, birthDateOverride?: string) => {
+    const query = (queryOverride ?? cityQuery).trim();
+    // Empty/short query used to fail silently: the button looked dead
+    // (QA 2026-12-19 11:44). Say what is needed instead.
+    if (query.length < 2) { setCityStatus("Type a city name first, then look it up."); return; }
+    if (cityBusy && !queryOverride) return;
+    const gen = ++cityGenRef.current;
+    const forDate = birthDateOverride ?? date;
     setCityBusy(true);
     setCityStatus(`Looking up ${query}…`);
     try {
       const res = await fetch("/api/geocode", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ city: query, birthDate: date }),
+        body: JSON.stringify({ city: query, birthDate: forDate }),
       });
       const j = (await res.json().catch(() => ({}))) as {
         ok?: boolean; reason?: string; city?: string;
         longitude?: number; utcOffsetMinutes?: number;
       };
+      if (cityGenRef.current !== gen) return; // superseded while in flight
       if (j.ok && typeof j.longitude === "number" && typeof j.utcOffsetMinutes === "number") {
+        // Birth date changed while this lookup ran (lookedUpCity was not
+        // set yet, so applyDate could not re-derive): the offset just
+        // returned is for the old date, so re-derive for the current one.
+        if (dateRef.current !== forDate) { void lookupCity(query, dateRef.current); return; }
         const name = j.city || query;
         setBirth((b) => ({ ...b, city: name, longitude: j.longitude as number, utcOffsetMinutes: j.utcOffsetMinutes as number }));
+        setLookedUpCity(query);
         setCityStatus(`${name} set. Longitude ${j.longitude.toFixed(2)}°, UTC offset ${j.utcOffsetMinutes >= 0 ? "+" : ""}${(j.utcOffsetMinutes / 60).toFixed(j.utcOffsetMinutes % 60 ? 2 : 0)} hours on your birth date.`);
       } else if (j.reason === "not-configured") {
         setCityStatus("City lookup is not switched on in this build. Pick the nearest built-in city above.");
@@ -292,17 +354,36 @@ export default function Page() {
         setCityStatus(`Could not place ${query}. Your current city stays set; try adding the country, or pick the nearest built-in city.`);
       }
     } catch {
-      setCityStatus("City lookup failed. Your current city stays set.");
+      if (cityGenRef.current === gen) setCityStatus("City lookup failed. Your current city stays set.");
     } finally {
-      setCityBusy(false);
+      if (cityGenRef.current === gen) setCityBusy(false);
     }
   };
 
   const applyDate = (value: string, who: "self" | "partner") => {
     const [y, m, d] = value.split("-").map(Number);
     if (!y || !m || !d) return;
-    if (who === "self") { setDate(value); setBirth((b) => ({ ...b, year: y, month: m, day: d, name: b.name === "Example chart" ? "Your chart" : b.name })); }
-    else { setPartnerDate(value); setPartner((b) => ({ ...b, year: y, month: m, day: d, name: "Partner" })); }
+    // A future birth date built a chart reading "Age now -71" with no
+    // current decade (QA 2026-12-19). Reject it, keep the previous date.
+    if (value > localTargetDate()) { setDateError(who === "partner" ? "That partner birth date is in the future. Pick a date up to today." : "That birth date is in the future. Pick a date up to today."); return; }
+    setDateError("");
+    if (who === "self") {
+      setDate(value);
+      setBirth((b) => ({ ...b, year: y, month: m, day: d, name: b.name === "Example chart" ? "Your chart" : b.name }));
+      // A looked-up city's UTC offset was derived for the previous birth
+      // date (DST eras differ); re-derive it for the new date instead of
+      // leaving a stale offset and a status line claiming it (QA 2026-12-19).
+      // Server caches coordinates per city, so the repeat lookup is free.
+      if (lookedUpCity) void lookupCity(lookedUpCity, value);
+    }
+    else {
+      setPartnerDate(value); setPartner((b) => ({ ...b, year: y, month: m, day: d, name: "Partner" }));
+      // The compat reading below was computed for the previous partner
+      // date and stayed marked current with no word it was stale; there
+      // is no Build button for the partner to make that obvious
+      // (QA 2026-12-19 13:14).
+      if (activeQ === "compat") setPartnerStale(true);
+    }
   };
 
   return (
@@ -342,19 +423,28 @@ export default function Page() {
             <h3 className="sr-only" ref={stepHeadRef} tabIndex={-1}>Step 1 of 3: birth dates</h3>
             <label>
               Birth date
-              <input type="date" value={date} aria-describedby="date-hint" onChange={(e) => applyDate(e.target.value, "self")} />
+              <input type="date" value={date} max={localTargetDate()} aria-describedby="date-hint" onChange={(e) => applyDate(e.target.value, "self")} />
             </label>
             <p className="hint" id="date-hint">The chart runs on the lunar calendar, so the date sets the year stem and the Four Transformations.</p>
+            {dateError ? <p className="hint" role="alert">{dateError}</p> : null}
             <div className="chips" role="group" aria-label="Reading for one person or two">
-              <button type="button" className={!hasPartner ? "chip chip-on" : "chip"} aria-pressed={!hasPartner} onClick={() => setHasPartner(false)}>Just me</button>
+              <button type="button" className={!hasPartner ? "chip chip-on" : "chip"} aria-pressed={!hasPartner} onClick={() => { setHasPartner(false); setDateError(""); setPartnerStale(false); if (activeQ === "compat") void ask("chart"); }}>Just me</button>
               <button type="button" className={hasPartner ? "chip chip-on" : "chip"} aria-pressed={hasPartner} onClick={() => setHasPartner(true)}>Add a partner, optional</button>
             </div>
-            <p className="hint">Solo is the default. A partner date is only used for the compatibility reading.</p>
+            <p className="hint">Solo is the default. A partner is only used for the compatibility reading.</p>
             {hasPartner ? (
+              <>
               <label>
                 Partner birth date, for compatibility
-                <input type="date" value={partnerDate} onChange={(e) => applyDate(e.target.value, "partner")} />
+                <input type="date" value={partnerDate} max={localTargetDate()} onChange={(e) => applyDate(e.target.value, "partner")} />
               </label>
+              {/* Only the partner date is asked, but the engine also needs
+                  an hour, city, and gender. Those were silently assumed
+                  (14:00, Jakarta, male) while the hint implied the date
+                  was all that mattered (QA 2026-12-19 12:44). */}
+              <p className="hint">Only the partner date is asked here, so the partner chart assumes a 14:00 birth time, Jakarta, and male decade direction. Read compatibility as date-level until those are known.</p>
+              {partnerStale ? <p className="hint" role="status">Partner date changed, so the compatibility reading below is for the previous date. Tap Are we compatible? to update it.</p> : null}
+              </>
             ) : null}
           </div>
         ) : null}
@@ -364,22 +454,25 @@ export default function Page() {
             <h3 className="sr-only" ref={stepHeadRef} tabIndex={-1}>Step 2 of 3: birth double-hour</h3>
             <p className="hint" id="hour-hint">Birth time works in double-hours. Choosing a block only marks it; nothing rebuilds or scrolls until step 3 is done and you build the chart. Pick the two-hour block you were born in. The block decides which palace becomes the Life Palace, so a wrong block moves the whole chart.</p>
             <div className="chips" role="group" aria-label="Birth double-hour" aria-describedby="hour-hint">
+              {/* Pressed = the block containing the clock hour. Matching
+                  clockHour === block start left saved 11:30 / 23:30
+                  people with no block chosen in step 2 (QA 2026-12-19 13:14). */}
               {DOUBLE_HOURS.map((d) => (
                 <button
                   key={d.label} type="button"
-                  className={birth.clockHour === d.hour ? "chip chip-on" : "chip"}
-                  aria-pressed={birth.clockHour === d.hour}
+                  className={!birth.timeUnknown && birth.clockHour >= 0 && doubleHourForClock(birth.clockHour) === d.hour ? "chip chip-on" : "chip"}
+                  aria-pressed={!birth.timeUnknown && birth.clockHour >= 0 && doubleHourForClock(birth.clockHour) === d.hour}
                   onClick={() => setBirth((b) => ({ ...b, clockHour: d.hour, clockMinute: 0, timeUnknown: false }))}
                 >{d.label}</button>
               ))}
               <button
                 type="button"
-                className={birth.clockHour < 0 ? "chip chip-on" : "chip"}
-                aria-pressed={birth.clockHour < 0}
+                className={birth.timeUnknown || birth.clockHour < 0 ? "chip chip-on" : "chip"}
+                aria-pressed={!!birth.timeUnknown || birth.clockHour < 0}
                 onClick={() => setBirth((b) => ({ ...b, clockHour: -1, clockMinute: 0, timeUnknown: true }))}
               >I do not know</button>
             </div>
-            {birth.clockHour < 0 ? (
+            {birth.timeUnknown || birth.clockHour < 0 ? (
               <p className="hint">The chart keeps the unknown-time label while you preview each double-hour. Palace positions stay provisional until a birth time surfaces.</p>
             ) : null}
           </div>
@@ -400,6 +493,8 @@ export default function Page() {
                   // query and confirmation must not linger as if still set.
                   setCityQuery("");
                   setCityStatus("");
+                  setLookedUpCity("");
+                  cityGenRef.current++; setCityBusy(false);
                 }}
               >
                 {CITIES.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
@@ -443,11 +538,19 @@ export default function Page() {
 
         {saved.length ? (
           <div className="chips" role="group" aria-label="Saved people">
-            {saved.map((person, i) => (
-              <button key={i} type="button" className="chip" aria-label={`Load the saved chart for ${person.name}, born ${person.year}-${String(person.month).padStart(2, "0")}-${String(person.day).padStart(2, "0")}`} onClick={() => { setBirth(person); void ask("chart", "", person); }}>
-                {person.name} · {person.year}-{String(person.month).padStart(2, "0")}-{String(person.day).padStart(2, "0")}
+            {saved.map((person, i) => {
+              // Same date saved with a different hour, city, or gender
+              // rendered identical chips and identical aria-labels, so
+              // there was no way to tell which chart a tap would load
+              // (QA 2026-12-19 12:44). Name the distinguishing inputs.
+              const when = person.timeUnknown || person.clockHour < 0 ? "time unknown" : `${String(person.clockHour).padStart(2, "0")}:${String(person.clockMinute).padStart(2, "0")}`;
+              const stamp = `${person.year}-${String(person.month).padStart(2, "0")}-${String(person.day).padStart(2, "0")}`;
+              return (
+              <button key={i} type="button" className="chip" aria-label={`Load the saved chart for ${person.name}, born ${stamp}, ${when}, ${person.city}, ${person.gender}`} onClick={() => { setBirth(person); setDate(stamp); setDateError(""); setCityStatus(""); setCityQuery(""); setLookedUpCity(""); setSaveNotice(""); cityGenRef.current++; setCityBusy(false); void ask("chart", "", person); }}>
+                {person.name} · {stamp} · {when} · {person.city}
               </button>
-            ))}
+              );
+            })}
           </div>
         ) : null}
         <div className="birth-actions">
@@ -457,20 +560,39 @@ export default function Page() {
           ) : (
             <span className="birth-final">
               <button type="button" className="ghost" onClick={() => {
-                const next = [...saved.filter((x) => JSON.stringify(x) !== JSON.stringify(birth)), birth].slice(-6);
-                setSaved(next); localStorage.setItem("ps-saved", JSON.stringify(next));
+                // Saving before Build stored "Example chart", then Build
+                // renamed to "Your chart" and a second save duplicated the
+                // same person under two chips (QA 2026-12-19). Normalize
+                // the name and dedupe on birth fields, ignoring name.
+                const person = { ...birth, name: birth.name === "Example chart" ? "Your chart" : birth.name };
+                const key = (x: BirthInput) => JSON.stringify({ ...x, name: "" });
+                const next = [...saved.filter((x) => key(x) !== key(person)), person].slice(-6);
+                // Storage can throw (quota, private mode): an uncaught
+                // throw left a chip that vanished on reload, with a
+                // page error and no explanation (QA 2026-12-19 12:14).
+                try { localStorage.setItem("ps-saved", JSON.stringify(next)); }
+                catch { setSaveNotice("This browser blocked saving, so this person was not saved. The chart on screen is unaffected."); return; }
+                setSaved(next);
+                // The six-person cap dropped the oldest saved chart
+                // silently (QA 2026-12-19 12:44); say so when it happens.
+                if (saved.length >= 6 && next.length === 6 && !saved.some((x) => key(x) === key(person))) {
+                  setSaveNotice("Saved. Six saved people is the limit, so the oldest saved chart was removed.");
+                } else {
+                  setSaveNotice("Saved. Tap the saved chip any time to load this chart again.");
+                }
               }}>Save this person</button>
               <button type="button" className="primary" onClick={() => { const next = { ...birth, name: birth.name === "Example chart" ? "Your chart" : birth.name }; setBirth(next); void ask("chart", "", next); }}>Build my chart</button>
             </span>
           )}
         </div>
+        {saveNotice ? <p className="hint" role="status">{saveNotice}</p> : null}
       </section>
 
       <nav className="questions" aria-label="Questions">
         <button type="button" aria-current={activeQ === "chart" ? "true" : undefined} onClick={() => void ask("chart")}>My chart</button>
         <button type="button" aria-current={activeQ === "today" ? "true" : undefined} onClick={() => void ask("today")}>Today&apos;s almanac</button>
         <button type="button" aria-current={activeQ === "love" ? "true" : undefined} onClick={() => void ask("love")}>Who lasts, and when?</button>
-        <button type="button" aria-current={activeQ === "compat" ? "true" : undefined} onClick={() => { if (hasPartner) { setSoloPrompt(false); void ask("compat", "", birth, partner); } else { setActiveQ("compat"); setSoloPrompt(true); } }}>Are we compatible?</button>
+        <button type="button" aria-current={activeQ === "compat" ? "true" : undefined} onClick={() => { if (hasPartner) { setSoloPrompt(false); setPartnerStale(false); void ask("compat", "", birth, partner); } else { setActiveQ("compat"); setSoloPrompt(true); } }}>Are we compatible?</button>
         <button type="button" aria-current={activeQ === "timing" ? "true" : undefined} onClick={() => void ask("timing")}>When do things turn?</button>
         <button type="button" aria-current={activeQ === "paywall" ? "true" : undefined} onClick={() => void ask("paywall")}>Paid readings</button>
         <button type="button" className="ghost" onClick={() => setShowLang((s) => !s)} aria-pressed={showLang}>

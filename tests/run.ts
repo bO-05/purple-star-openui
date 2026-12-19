@@ -362,6 +362,55 @@ let asyncTestsPassed = false;
   assert.ok(pageSource.includes('hidden={soloPrompt && !hasPartner}'), "solo compat panel hides the previous article instead of stacking above it");
   assert.ok(pageSource.includes("setSoloPrompt(false);\n    setError(\"\");"), "every ask() clears the solo panel so nav/preset/custom screens are not hidden behind it");
   assert.ok(pageSource.includes('ref={soloRef}'), "solo compat panel takes scroll and focus when it opens");
+  // QA 2026-12-19 09:44: future birth date read "Age now -71"; a long
+  // unbroken Ask question echoed in the kicker overflowed the page 929px.
+  assert.ok(pageSource.includes("value > localTargetDate()"), "future birth dates are rejected, previous date kept");
+  // QA 2026-12-19 10:14: malformed ps-saved (non-array, null, bogus fields)
+  // blanked the app or rendered "-undefined-undefined" chips.
+  assert.ok(pageSource.includes("parseSavedPeople(savedRaw)"), "saved people are validated before rendering");
+  assert.ok(!pageSource.includes("JSON.parse(savedRaw) as BirthInput[]"), "raw localStorage is never cast straight to BirthInput[]");
+  // QA 2026-12-19 10:44: loading a saved person updated the chart but the
+  // date input kept showing the previous person's birth date.
+  assert.ok(pageSource.includes("setBirth(person); setDate("), "loading a saved person syncs the date input to that person");
+  // QA 2026-12-19 11:14: save-before-Build duplicated the person under
+  // "Example chart"/"Your chart"; a looked-up city's UTC offset went stale
+  // after a birth-date change; saved load left the old city query typed.
+  assert.ok(pageSource.includes('JSON.stringify({ ...x, name: "" })'), "saved people dedupe on birth fields, ignoring name");
+  assert.ok(pageSource.includes("if (lookedUpCity) void lookupCity(lookedUpCity, value)"), "birth-date change re-derives a looked-up city's UTC offset");
+  assert.ok(pageSource.includes('setCityQuery(""); setLookedUpCity(""); setSaveNotice(""); cityGenRef.current++; setCityBusy(false); void ask("chart", "", person)'), "loading a saved person clears the stale city query and supersedes an in-flight lookup");
+  // QA 2026-12-19 11:44: saved future person loaded a 2099 chart; a long
+  // unbroken saved name overflowed the page 1286px; empty city lookup was
+  // silent; a late lookup overrode a built-in pick made while it ran; a
+  // birth-date change during a lookup left the old date's UTC offset.
+  assert.ok(pageSource.includes("if (stamp > localTargetDate()) return false;"), "saved future people are dropped, same rule as the date input");
+  assert.ok(pageSource.includes('setCityStatus("Type a city name first, then look it up.")'), "empty city lookup explains itself instead of looking dead");
+  assert.ok(pageSource.includes("if (cityGenRef.current !== gen) return;"), "a superseded city lookup cannot override a later pick");
+  assert.ok(pageSource.includes("if (dateRef.current !== forDate) { void lookupCity(query, dateRef.current); return; }"), "date change during a lookup re-derives the offset for the new date");
+  // QA 2026-12-19 12:14: unknown-time preview hour read as chosen in
+  // step 2 after save/load; Save threw uncaught when storage blocked it;
+  // compat screen stayed current after switching back to Just me.
+  assert.ok(pageSource.includes("aria-pressed={!birth.timeUnknown && birth.clockHour >= 0 && doubleHourForClock(birth.clockHour) === d.hour}"), "unknown-time preview hour is not marked chosen in step 2, and a saved odd clock hour presses its containing block");
+  assert.ok(pageSource.includes("aria-pressed={!!birth.timeUnknown || birth.clockHour < 0}"), "unknown-time chip stays pressed during previews");
+  assert.ok(pageSource.includes("This browser blocked saving"), "blocked storage on Save explains itself instead of throwing");
+  assert.ok(pageSource.includes('if (activeQ === "compat") void ask("chart")'), "switching to Just me leaves the two-person compat screen");
+  // QA 2026-12-19 12:44: same-date saved people rendered identical
+  // chips; partner hour/city/gender were silently assumed; the
+  // six-person cap dropped the oldest saved chart without a word.
+  assert.ok(pageSource.includes("{person.name} · {stamp} · {when} · {person.city}"), "saved chips name the hour and city that tell same-date people apart");
+  assert.ok(pageSource.includes("assumes a 14:00 birth time, Jakarta, and male decade direction"), "partner assumed inputs are disclosed where the date is asked");
+  assert.ok(pageSource.includes("the oldest saved chart was removed"), "hitting the six-person cap says the oldest chart was removed");
+  // QA 2026-12-19 13:14: partner future-date error outlived the partner
+  // field after Just me; partner date change left compat silently stale;
+  // cached screens skipped the focus move; save feedback rendered
+  // off-screen below the Ask bar.
+  assert.ok(pageSource.includes('setHasPartner(false); setDateError(""); setPartnerStale(false);'), "Just me clears the partner date error and stale note");
+  assert.ok(pageSource.includes("the compatibility reading below is for the previous date"), "changing the partner date marks the compat reading stale");
+  assert.ok(pageSource.includes('if (focusAnswer) answerRef.current?.querySelector<HTMLElement>(".screen-title")?.focus();'), "cached screens land focus on the new title like streamed ones");
+  assert.ok(pageSource.includes("{saveNotice ?"), "save feedback renders inside the birth form where Save was tapped");
+  const cssSource = readFileSync("src/app/globals.css", "utf8");
+  assert.match(cssSource, /\.kicker \{[^}]*overflow-wrap: anywhere/, "kicker wraps long unbroken questions instead of overflowing");
+  assert.match(cssSource, /\.chip \{[^}]*max-width: 100%; overflow-wrap: anywhere/, "chips wrap long unbroken saved names instead of overflowing");
+  assert.match(cssSource, /\.step input, \.step select \{\n  \/\*[^*]*\*\/\n  width: 100%; min-width: 0;/, "long looked-up city names cannot widen the select past the viewport");
   console.log("early Ask wiring ok: initial chart and both submission controls share cancellation");
   console.log("native action source ok: no custom events, Renderer action and parse callbacks");
 

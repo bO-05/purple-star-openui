@@ -88,8 +88,8 @@ a:focus-visible, [tabindex="-1"]:focus-visible {
 /* Screen */
 .screen { padding: 8px 0 24px; animation: rise 180ms ease-out; }
 @keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-.kicker { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); }
-.screen-title { font-family: "IBM Plex Serif", Georgia, serif; font-size: 30px; line-height: 36px; font-weight: 600; margin: 4px 0 16px; }
+.kicker { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); overflow-wrap: anywhere; }
+.screen-title { font-family: "IBM Plex Serif", Georgia, serif; font-size: 30px; line-height: 36px; font-weight: 600; margin: 4px 0 16px; overflow-wrap: anywhere; }
 .reading { font-family: "IBM Plex Serif", Georgia, serif; font-size: 17px; line-height: 27px; max-width: 62ch; margin: 12px 0; }
 .evidence {
   font-family: "IBM Plex Mono", monospace; font-size: 12.5px; line-height: 1.6;
@@ -172,7 +172,7 @@ a:focus-visible, [tabindex="-1"]:focus-visible {
   color: var(--seal-ink); padding: 5px 8px; border-radius: 2px;
   font-size: 15px; letter-spacing: 0.25em;
 }
-.verdict-text { font-family: "IBM Plex Serif", Georgia, serif; font-size: 26px; line-height: 34px; font-weight: 600; margin: 8px 0; max-width: 26ch; }
+.verdict-text { font-family: "IBM Plex Serif", Georgia, serif; font-size: 26px; line-height: 34px; font-weight: 600; margin: 8px 0; max-width: 26ch; overflow-wrap: anywhere; }
 .verdict-detail { color: var(--ink-2); max-width: 62ch; }
 
 /* Ranked, matrix, decades, months, ledger */
@@ -266,16 +266,19 @@ a:focus-visible, [tabindex="-1"]:focus-visible {
 .progress span { display: block; height: 100%; background: var(--seal); transition: width 180ms ease-out; }
 .step label { display: flex; flex-direction: column; gap: 6px; font-weight: 500; margin: 14px 0 6px; max-width: 340px; }
 .step input, .step select {
+  /* A long looked-up city name gave the select an intrinsic width past
+     the phone viewport (41px overflow, QA 2026-12-19 12:44). */
+  width: 100%; min-width: 0;
   min-height: 48px; padding: 10px 12px; border: 1px solid var(--ink);
   border-radius: 2px; background: var(--paper); font: inherit; color: inherit;
 }
-.hint { color: var(--ink-2); max-width: 62ch; margin: 8px 0; }
+.hint { color: var(--ink-2); max-width: 62ch; margin: 8px 0; overflow-wrap: anywhere; }
 .city-lookup { display: flex; gap: 8px; }
 .city-lookup input { flex: 1; min-width: 0; }
 .city-lookup button { flex: none; border-color: var(--ink); font-weight: 600; }
 .city-lookup button:disabled { opacity: 0.55; cursor: wait; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-.chip { min-height: 48px; padding: 10px 14px; border: 1px solid var(--hairline); border-radius: 2px; font-family: "IBM Plex Mono", monospace; font-size: 13px; }
+.chip { min-height: 48px; max-width: 100%; overflow-wrap: anywhere; padding: 10px 14px; border: 1px solid var(--hairline); border-radius: 2px; font-family: "IBM Plex Mono", monospace; font-size: 13px; }
 .chip:hover { background: var(--paper-2); }
 .chip-on { border-color: var(--seal); color: var(--seal); font-weight: 600; box-shadow: inset 0 0 0 1px var(--seal); }
 .birth-actions { display: flex; justify-content: space-between; margin-top: 18px; }
