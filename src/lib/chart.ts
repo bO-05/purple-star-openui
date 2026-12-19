@@ -17,6 +17,7 @@ import type { HoroscopeItem } from "iztro/lib/data/types/astro";
 import { Solar } from "lunar-javascript";
 import { palaceEn, starEn, starZh, BRIGHTNESS_EN, SIHUA_EN, BRANCH_ZH, STEM_ZH } from "./terms";
 import { DOUBLE_HOURS, doubleHourForClock } from "./double-hours";
+import { patternEnglish, conditionEnglish } from "./pattern-en";
 
 export interface BirthInput {
   name: string;
@@ -63,7 +64,9 @@ export interface PalaceFact {
 }
 
 export interface PatternFact {
-  name: string; // classical pattern name, Chinese
+  name: string; // classical pattern name, Chinese source label
+  nameEn: string;
+  meaningEn: string;
   level: "excellent" | "good" | "neutral" | "caution";
   descriptionZh: string;
   palaces: string[];
@@ -446,12 +449,14 @@ export function computeChart(input: BirthInput, targetDate: string | Date = new 
     yinYangGender: chart.yinYangGender ?? "",
     patterns: detectPatterns(chart).map((pattern) => ({
       name: pattern.name,
+      nameEn: patternEnglish(pattern.name).name,
+      meaningEn: patternEnglish(pattern.name).meaning,
       level: pattern.level,
       descriptionZh: pattern.description,
       palaces: pattern.palaces.map((name) => palaceEn(name).en),
-      required: pattern.conditions?.required ?? [],
-      bonus: pattern.conditions?.bonus ?? [],
-      breaking: pattern.conditions?.breaking ?? [],
+      required: (pattern.conditions?.required ?? []).map(conditionEnglish),
+      bonus: (pattern.conditions?.bonus ?? []).map(conditionEnglish),
+      breaking: (pattern.conditions?.breaking ?? []).map(conditionEnglish),
       source: pattern.source ?? "",
     })),
     currentDingZa: getCurrentDingZa(chart).map((hit) => ({

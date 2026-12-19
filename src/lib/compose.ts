@@ -99,7 +99,7 @@ export function composeLang(intent: Intent, chart: ChartFact, arg: string, other
     children.push(ev, ...paras);
     if (chart.patterns.length) {
       const patternText = chart.patterns.map((pattern) =>
-        `${pattern.name} (${pattern.level}, ${pattern.palaces.join(", ")} Palace): ${pattern.descriptionZh} Required: ${pattern.required.join("; ") || "classical conditions met"}.${pattern.bonus.length ? ` Supporting: ${pattern.bonus.join("; ")}.` : ""}${pattern.breaking.length ? ` Breaking signs: ${pattern.breaking.join("; ")}.` : ""} Source: ${pattern.source || "classical pattern tables"}.`,
+        `${pattern.nameEn} ${pattern.name} (${pattern.level}, ${pattern.palaces.join(", ")} Palace): ${pattern.meaningEn} Classical source text: ${pattern.descriptionZh} Required: ${pattern.required.join("; ") || "classical conditions met"}.${pattern.bonus.length ? ` Supporting: ${pattern.bonus.join("; ")}.` : ""}${pattern.breaking.length ? ` Breaking signs: ${pattern.breaking.join("; ")}.` : ""} Source: ${pattern.source || "classical pattern tables"}.`,
       ).join("\n\n");
       children.push(lang.add(`TextBlock(${q(`Classical patterns detected by strict conditions, ${chart.patterns.length}:\n\n${patternText}`)})`));
       children.push(lang.add(`EvidenceLine(${q(`Pattern detection: Renhuai123/ziwei-doushu strict classical tables (ding-gui, ding-fu, ding-pin) plus named patterns, MIT. Conditions shown are the detector's own required, supporting and breaking checks.`)})`));

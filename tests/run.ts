@@ -29,12 +29,15 @@ assert.ok(chart.bureau.includes("Bureau"), "bureau computed");
 assert.deepEqual(chart.fourPillars, ["丙子", "甲午", "癸未", "丁巳"], "four pillars from Renhuai engine");
 assert.ok(chart.patterns.some((pattern) => pattern.name === "石中隐玉" && pattern.level === "excellent"), "strict classical pattern detected");
 assert.ok(chart.patterns.every((pattern) => pattern.required.length > 0 && pattern.source), "patterns carry conditions and source");
+  assert.ok(chart.patterns.every((pattern) => [...pattern.required, ...pattern.bonus, ...pattern.breaking].every((c) => /[A-Za-z]{3}/.test(c))), "pattern conditions carry an English gloss (QA 21:44)");
 const lifePalace = chart.palaces.find((palace) => palace.isLife)!;
 assert.equal(lifePalace.triad.length, 4, "san-fang-si-zheng has four palaces");
 assert.equal(lifePalace.triad[0], "Life", "triad starts at own palace");
 assert.equal(lifePalace.opposite, "Travel", "Life opposite is Travel");
 assert.ok(lifePalace.shierShen.boshi && lifePalace.shierShen.jiangQian && lifePalace.shierShen.suiQian, "twelve-spirits labels computed");
-assert.ok(composeLang("chart", chart, "").includes("石中隐玉"), "chart screen surfaces detected patterns");
+assert.ok(chart.patterns.every((pattern) => pattern.nameEn && pattern.meaningEn.length > 30), "patterns carry English name and meaning for global users");
+assert.ok(composeLang("chart", chart, "").includes("Jade Hidden in Stone"), "chart screen leads patterns in English");
+assert.ok(composeLang("chart", chart, "").includes("石中隐玉"), "chart screen keeps Chinese source label");
 assert.ok(composeLang("palace", chart, "Life").includes("San-fang-si-zheng"), "palace reading surfaces triad linkage");
 console.log(`patterns ok: ${chart.patterns.map((pattern) => pattern.name).join(", ")}; triad ${lifePalace.triad.join("/")}`);
 console.log(`chart ok: ${chart.bureau}, Life at branch ${chart.palaces.find((p) => p.isLife)?.branchZh}, age ${chart.age}`);
@@ -390,6 +393,63 @@ let asyncTestsPassed = false;
     ["Bagaimana masa pensiun saya?", "wealth"],
     ["Apakah paspor saya akan disetujui?", "travel"],
     ["Apakah sebaiknya pindah kontrakan?", "property"],
+    // QA 2026-12-19 20:14: cerai/operasi/surgery missing; boss-relationship to love.
+    ["Apakah saya akan cerai?", "love"],
+    ["Apakah perceraian ini jalan terbaik?", "love"],
+    ["Apakah operasi saya akan lancar?", "health"],
+    ["Will my surgery go well?", "health"],
+    ["Bagaimana hubungan saya dengan atasan?", "career"],
+    ["How is my relationship with my boss?", "career"],
+    // QA 2026-12-19 20:44: mantan/kencan/saham/rejeki/kredit/warisan/
+    // depresi/olahraga/kecelakaan/keguguran/crypto/skripsi/liburan/
+    // mudik/dipecat/jabatan/wawancara dropped to general/timing.
+    ["Apakah mantan saya akan kembali?", "love"],
+    ["Bagaimana kencan pertama saya?", "love"],
+    ["Apakah saham saya akan naik?", "wealth"],
+    ["Bagaimana rejeki saya bulan ini?", "wealth"],
+    ["Apakah kredit saya disetujui?", "wealth"],
+    ["Apakah saya dapat warisan?", "wealth"],
+    ["Apakah depresi saya membaik?", "health"],
+    ["Will my depression get better?", "health"],
+    ["Olahraga apa yang cocok untuk saya?", "health"],
+    ["Apakah saya rawan kecelakaan?", "health"],
+    ["Saya takut keguguran lagi", "children"],
+    ["Should I buy crypto now?", "wealth"],
+    ["Kapan skripsi saya selesai?", "study"],
+    ["Kapan waktu liburan yang baik?", "travel"],
+    ["Apakah mudik tahun ini lancar?", "travel"],
+    ["Apakah saya akan dipecat?", "career"],
+    ["Kapan saya naik jabatan?", "career"],
+    ["Apakah wawancara kerja saya lancar?", "career"],
+    ["Kapan bulan madu yang baik?", "love"],
+    ["Apakah lamaran kerja saya diterima?", "career"],
+    // QA 2026-12-19 21:14 (global priority): English plurals/inflections
+    // broke the trailing word boundary; all fell to general Life.
+    ["Should I change jobs this year or stay?", "career"],
+    ["Are my relationships doomed?", "love"],
+    ["Will my businesses grow?", "career"],
+    ["What about my debts and loans?", "wealth"],
+    ["Should I sell my houses?", "property"],
+    ["How are my brothers and sisters doing?", "family"],
+    ["When are my exams?", "study"],
+    ["Will my surgeries go well?", "health"],
+    ["Are my wives happy?", "love"],
+    ["How are my babies doing?", "children"],
+    ["Will our salaries rise?", "wealth"],
+    ["Are my bosses fair?", "career"],
+    ["How are my families coping?", "family"],
+    ["Which universities fit me?", "study"],
+    ["Will my travels be safe?", "travel"],
+    ["How are my relationships with my bosses?", "career"],
+    // QA 2026-12-19 21:44 (global): everyday phrasings fell to general Life.
+    ["Can I trust my best friend?", "friends"],
+    ["I feel lonely, will that change?", "friends"],
+    ["I feel burned out and exhausted all the time", "health"],
+    ["My mum is ill, will she get better?", "family"],
+    ["Will I ever be famous?", "career"],
+    ["Will I win the lottery?", "wealth"],
+    ["Should I sell my car?", "property"],
+    ["I want to write a book, does my chart support it?", "career"],
   ] as const) assert.equal(customQuestionTopic(q), topic, `topic routes: ${q}`);
   assert.equal(askAligned('root = Screen("X","buy a house?",[v,e1,e2])\nv = VerdictCard("V","Travel Palace active, delay","n")\ne1 = EvidenceLine("Travel Palace: Tian Ji, Temple brightness")\ne2 = EvidenceLine("Career Palace: Tai Yang, Prosperous brightness")', "Is this a good month to buy a house?"), false, "house answer through Travel rejected");
   assert.equal(askAligned('root = Screen("X","buy a house?",[v,e1,e2])\nv = VerdictCard("V","Property Palace sets the house terms","n")\ne1 = EvidenceLine("Property Palace: Tian Fu, Prosperous brightness")\ne2 = EvidenceLine("Wealth Palace: Wu Qu, Level brightness")', "Is this a good month to buy a house?"), true, "house answer through Property accepted");

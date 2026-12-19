@@ -229,7 +229,7 @@ export function compatAnswer(a: ChartFact, b: ChartFact): CompatAnswer {
     evidence: [evidenceLine(palaceByName(a, "Spouse")), evidenceLine(palaceByName(b, "Spouse"))],
   };
 }
-export type CustomQuestionTopic = "career" | "wealth" | "love" | "timing" | "health" | "property" | "children" | "family" | "travel" | "study" | "general";
+export type CustomQuestionTopic = "career" | "wealth" | "love" | "timing" | "health" | "property" | "children" | "family" | "friends" | "travel" | "study" | "general";
 
 export interface GroundedClaim {
   text: string;
@@ -253,6 +253,7 @@ const CUSTOM_TOPIC_TITLES: Record<CustomQuestionTopic, string> = {
   property: "Home and property in your chart",
   children: "Children in your chart",
   family: "Family and parents in your chart",
+  friends: "Friends and your social circle in your chart",
   travel: "Moving and life elsewhere in your chart",
   study: "Study and qualifications in your chart",
   general: "Your chart, through this question",
@@ -277,6 +278,13 @@ export function customQuestionTopic(question: string): CustomQuestionTopic {
   if (/\brumah sakit\b/.test(q)) return "health";
   if (/\brumah tangga\b/.test(q)) return "love";
   if (/\b(pindah (?:kerja|kantor)|anak perusahaan)\b/.test(q)) return "career";
+  // QA 2026-12-19 20:14: "hubungan dengan atasan" / "relationship with
+  // my boss" routed to love (hubungan/relationship) before career.
+  if (/\b(?:hubungan|relationships?)\b[^.?!]*\b(?:atasan|boss(?:es)?|managers?)\b/.test(q)) return "career";
+  // QA 2026-12-19 20:44: bulan madu/honeymoon is love, not timing (bulan)
+  // or travel; lamaran kerja is a job application, not a proposal.
+  if (/\b(bulan madu|honeymoons?)\b/.test(q)) return "love";
+  if (/\blamaran (?:kerja|pekerjaan)\b/.test(q)) return "career";
   // Indonesian possessive suffixes -ku/-mu/-nya attach to the noun
   // (kesehatanku, rumahku, anakku, uangku) and broke the trailing
   // word boundary, dropping those Asks to general (QA 2026-12-19 18:44).
@@ -284,17 +292,24 @@ export function customQuestionTopic(question: string): CustomQuestionTopic {
   // engaged, retirement, interview, passport, landlord, dokter, obat,
   // penyakit, hutang, putus, tunangan, pensiun, paspor, kontrakan)
   // dropped to general/timing; kontrakan lost to pindah=travel.
+  // QA 2026-12-19 21:14 (global priority): English plurals/inflections
+  // broke the trailing word boundary the same way (jobs, relationships,
+  // businesses, debts, houses, brothers, exams, surgeries all fell to
+  // general Life). English keywords carry plural/verb forms below.
   const id = "(?:ku|mu|nya)?";
-  if (new RegExp(`\\b(house|home|property|apartment|flat|mortgage|rent|landlord|land|real estate|(?:rumah|apartemen|properti|tanah|sewa|kos|kontrakan)${id}|kpr)\\b`).test(q)) return "property";
-  if (new RegExp(`\\b(child|children|kid|kids|baby|pregnan\\w*|fertility|son|daughter|(?:anak|bayi|kehamilan)${id}|hamil)\\b`).test(q)) return "children";
-  if (new RegExp(`\\b(parent|parents|mother|father|mom|dad|family|sibling|brother|sister|orang tua|(?:ibu|ayah|keluarga|kakak|adik|saudara)${id})\\b`).test(q)) return "family";
-  if (new RegExp(`\\b(move abroad|moving abroad|relocat\\w*|emigrat\\w*|abroad|overseas|travel|visa|passport|migrate|migration|pindah|luar negeri|merantau|paspor|(?:perjalanan|wisata)${id})\\b`).test(q)) return "travel";
-  if (new RegExp(`\\b(study|studying|school|university|degree|masters?|phd|exam|learn|learning|course|scholarship|(?:kuliah|sekolah|ujian|beasiswa|jurusan|wisuda)${id}|belajar)\\b`).test(q)) return "study";
-  if (new RegExp(`\\b(health|energy|stress|body|sleep|recovery|recover|sick|illness|pain|anxiety|burnout|doctor|hospital|treatment|(?:kesehatan|badan|energi|nyeri|penyakit|obat)${id}|sehat|sakit|tidur|lelah|stres|cemas|dokter)\\b`).test(q)) return "health";
-  if (new RegExp(`\\b(love|relationship|partner|romance|romantic|marriage|marry|spouse|dating|boyfriend|girlfriend|husband|wife|wedding|divorce|breakup|break up|engaged|engagement|patterns?|repeat(?:ing|s)?|meet (?:my|a) (?:partner|wife|husband)|(?:cinta|pasangan|pacar|pernikahan|jodoh|hubungan|suami|istri|tunangan)${id}|menikah|putus)\\b`).test(q)) return "love";
-  if (new RegExp(`\\b(wealth|money|income|salary|finance|finances|financial|savings?|save|debt|loan|invest(?:ing|ment)?|rich|retire\\w*|business profit|(?:uang|gaji|penghasilan|tabungan|utang|hutang|pinjaman|investasi|rezeki|keuangan|pensiun)${id}|kaya)\\b`).test(q)) return "wealth";
-  if (new RegExp(`\\b(career|job|work|workplace|promotion|boss|business|profession|role|quit|resign|startup|freelance|hire|fired|interview|offer|(?:karier|pekerjaan|bos|promosi|usaha|bisnis|kantor)${id}|kerja|bekerja)\\b`).test(q)) return "career";
-  if (new RegExp(`\\b(when|timing|month|year|decade|turns?|period|soon|forecast|kapan|(?:waktu|tahun|bulan)${id})\\b`).test(q)) return "timing";
+  if (new RegExp(`\\b(houses?|homes?|propert(?:y|ies)|apartments?|flats?|mortgages?|rent(?:s|ing|ed)?|landlords?|land|real estate|cars?|vehicles?|motorcycles?|motorbikes?|(?:rumah|apartemen|properti|tanah|sewa|kos|kontrakan)${id}|kpr)\\b`).test(q)) return "property";
+  if (new RegExp(`\\b(child(?:ren)?|kids?|bab(?:y|ies)|pregnan\\w*|fertility|sons?|daughters?|(?:anak|bayi|kehamilan)${id}|hamil|keguguran|miscarriage)\\b`).test(q)) return "children";
+  if (new RegExp(`\\b(parents?|mothers?|fathers?|moms?|mums?|dads?|grandmothers?|grandfathers?|grandmas?|grandpas?|aunts?|uncles?|cousins?|famil(?:y|ies)|siblings?|brothers?|sisters?|orang tua|(?:ibu|ayah|keluarga|kakak|adik|saudara)${id})\\b`).test(q)) return "family";
+  // QA 2026-12-19 21:44 (global): "Can I trust my best friend?" and
+  // "I feel lonely" fell to general Life; Friends palace had no topic.
+  if (/\b(friends?|friendships?|lonely|loneliness|social (?:life|circle))\b/.test(q)) return "friends";
+  if (new RegExp(`\\b(move abroad|moving abroad|relocat\\w*|emigrat\\w*|abroad|overseas|travel(?:s|ing|ling|led)?|visas?|passports?|migrat\\w*|pindah|luar negeri|merantau|paspor|liburan|mudik|vacations?|holidays?|(?:perjalanan|wisata)${id})\\b`).test(q)) return "travel";
+  if (new RegExp(`\\b(stud(?:y|ying|ies)|schools?|universit(?:y|ies)|degrees?|masters?|phd|exams?|learn\\w*|courses?|scholarships?|(?:kuliah|sekolah|ujian|beasiswa|jurusan|wisuda|skripsi|tesis|disertasi)${id}|belajar|thesis)\\b`).test(q)) return "study";
+  if (new RegExp(`\\b(health|energy|stress|bod(?:y|ies)|sleep\\w*|recover\\w*|sick\\w*|ill|unwell|illness(?:es)?|burn(?:ed|t) out|exhaust\\w*|tired|pains?|anxiety|burnout|doctors?|hospitals?|treatments?|surger(?:y|ies)|depress\\w*|accidents?|exercises?|workouts?|yoga|meditation|(?:kesehatan|badan|energi|nyeri|penyakit|obat)${id}|sehat|sakit|tidur|lelah|stres|cemas|dokter|operasi|depresi|olahraga|kecelakaan|meditasi)\\b`).test(q)) return "health";
+  if (new RegExp(`\\b(love|relationships?|partners?|romance|romantic|marr(?:y|ied|ying|iages?)|spouses?|dating|boyfriends?|girlfriends?|husbands?|wif(?:e|es)|wives|weddings?|divorc\\w*|breakups?|break up|engaged|engagements?|affairs?|cheat\\w*|crush(?:es)?|patterns?|repeat(?:ing|s)?|meet (?:my|a) (?:partner|wife|husband)|(?:cinta|pasangan|pacar|pernikahan|jodoh|hubungan|suami|istri|tunangan|cerai|perceraian|mantan|gebetan)${id}|menikah|putus|bercerai|kencan|selingkuh|perselingkuhan)\\b`).test(q)) return "love";
+  if (new RegExp(`\\b(wealth|money|incomes?|salar(?:y|ies)|financ\\w*|savings?|save|saving|debts?|loans?|invest\\w*|rich|retire\\w*|business profit|crypto|bitcoin|stocks?|inheritance|lottery|gambl\\w*|(?:uang|gaji|penghasilan|tabungan|utang|hutang|pinjaman|investasi|rezeki|rejeki|keuangan|pensiun|saham|kredit|warisan|cicilan)${id}|kaya)\\b`).test(q)) return "wealth";
+  if (new RegExp(`\\b(careers?|jobs?|work(?:s|ing|ed)?|workplaces?|promot\\w*|boss(?:es)?|business(?:es)?|professions?|roles?|quit\\w*|resign\\w*|startups?|freelanc\\w*|hir\\w*|fir(?:ed|ing)|interviews?|offers?|offered|unemployed|resumes?|fame|famous|celebrity|writ(?:e|ing|er|ers)|authors?|novels?|publish\\w*|(?:karier|pekerjaan|bos|atasan|promosi|usaha|bisnis|kantor|jabatan)${id}|kerja|bekerja|dipecat|wawancara|pengangguran|wirausaha|wiraswasta)\\b`).test(q)) return "career";
+  if (new RegExp(`\\b(when|timing|months?|years?|decades?|turns?|periods?|soon|forecasts?|kapan|(?:waktu|tahun|bulan)${id})\\b`).test(q)) return "timing";
   return "general";
 }
 
@@ -304,19 +319,20 @@ export function customQuestionTopic(question: string): CustomQuestionTopic {
 export const TOPIC_PALACES: Record<CustomQuestionTopic, string[]> = {
   career: ["Career"], wealth: ["Wealth"], love: ["Spouse"], timing: ["Life"],
   health: ["Health"], property: ["Property"], children: ["Children"],
-  family: ["Parents"], travel: ["Travel"], study: ["Parents", "Career"], general: ["Life"],
+  family: ["Parents"], friends: ["Friends"], travel: ["Travel"], study: ["Parents", "Career"], general: ["Life"],
 };
 const TOPIC_WORDS: Record<CustomQuestionTopic, RegExp> = {
-  career: /career|job|work|business|role|promotion|interview|karier|kerja|pekerjaan|usaha|bisnis/i,
-  wealth: /wealth|money|income|savings|invest|retire|uang|gaji|tabungan|rezeki|hutang|pensiun/i,
-  love: /love|partner|relationship|spouse|marriage|wedding|divorce|breakup|engaged|cinta|pasangan|jodoh|menikah|rumah tangga|putus|tunangan/i,
+  career: /career|job|work|business|role|promotion|interview|boss|fame|famous|writing|author|book|karier|kerja|pekerjaan|usaha|bisnis|atasan|jabatan|dipecat|wawancara/i,
+  wealth: /wealth|money|income|salaries|savings|invest|retire|crypto|stock|inheritance|lottery|gambl|uang|gaji|tabungan|rezeki|rejeki|hutang|pensiun|saham|kredit|warisan/i,
+  love: /love|partner|relationship|spouse|marriage|wives|wedding|divorce|breakup|engaged|affair|cheat|crush|honeymoon|cinta|pasangan|jodoh|menikah|rumah tangga|putus|tunangan|cerai|mantan|kencan|selingkuh|bulan madu/i,
   timing: /month|year|decade|timing|period|bulan|tahun|waktu/i,
-  health: /health|energy|sleep|recovery|body|doctor|hospital|kesehatan|sehat|tidur|energi|rumah sakit|dokter|obat|penyakit/i,
-  property: /house|home|property|mortgage|rent|landlord|rumah|properti|tanah|kontrakan/i,
-  children: /child|children|kid|anak|bayi/i,
-  family: /parent|family|mother|father|orang tua|ibu|ayah|keluarga/i,
-  travel: /abroad|move|moving|travel|relocat|overseas|passport|pindah|merantau|perjalanan|paspor/i,
-  study: /study|degree|school|university|exam|learn|kuliah|belajar|ujian/i,
+  health: /health|energy|sleep|recovery|body|bodies|doctor|hospital|surgery|surgeries|depress|accident|exercise|burned out|exhaust|ill|tired|kesehatan|sehat|tidur|energi|rumah sakit|dokter|obat|penyakit|operasi|depresi|olahraga|kecelakaan/i,
+  property: /house|home|property|mortgage|rent|landlord|car|vehicle|asset|rumah|properti|tanah|kontrakan/i,
+  children: /child|children|kid|babies|miscarriage|anak|bayi|keguguran/i,
+  family: /parent|family|families|mother|father|mum|grandma|grandpa|aunt|uncle|cousin|orang tua|ibu|ayah|keluarga/i,
+  friends: /friend|lonely|loneliness|social/i,
+  travel: /abroad|move|moving|travel|relocat|overseas|passport|vacation|holiday|pindah|merantau|perjalanan|paspor|liburan|mudik/i,
+  study: /study|studies|degree|school|university|universities|exam|learn|thesis|kuliah|belajar|ujian|skripsi/i,
   general: /./,
 };
 export function askAligned(lang: string, question: string): boolean {
@@ -428,6 +444,12 @@ export function customQuestionAnswer(chart: ChartFact, rawQuestion: string): Cus
     claims = [
       groundedClaim(chart, "Life", "sets how you hold your own line inside the family", "State one boundary plainly and keep it boringly consistent."),
       groundedClaim(chart, "Siblings", "shows how peers and siblings carry family weight with you", "Do not let a sibling become the messenger for a parent conversation."),
+    ];
+  } else if (topic === "friends") {
+    verdict = groundedClaim(chart, "Friends", "describes who you gather around you and what loyalty costs", "Judge a friend by repeated behaviour in ordinary weeks, not by intensity in a crisis.");
+    claims = [
+      groundedClaim(chart, "Life", "sets how quickly you trust and what you hide from the group", "Say the small true thing early instead of storing it up."),
+      groundedClaim(chart, "Fortune", "shows whether company restores you or drains you", "Keep one regular low-effort meeting; loneliness rarely breaks through grand plans."),
     ];
   } else if (topic === "travel") {
     verdict = groundedClaim(chart, "Travel", "describes life away from the birthplace and what movement unlocks", "Test the move with a defined period and a return option before burning bridges.");
