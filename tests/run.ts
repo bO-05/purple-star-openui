@@ -26,6 +26,17 @@ const other = computeChart(partner);
 assert.equal(chart.palaces.length, 12, "12 palaces");
 assert.equal(chart.palaces.filter((p) => p.isLife).length, 1, "one Life Palace");
 assert.ok(chart.bureau.includes("Bureau"), "bureau computed");
+assert.deepEqual(chart.fourPillars, ["丙子", "甲午", "癸未", "丁巳"], "four pillars from Renhuai engine");
+assert.ok(chart.patterns.some((pattern) => pattern.name === "石中隐玉" && pattern.level === "excellent"), "strict classical pattern detected");
+assert.ok(chart.patterns.every((pattern) => pattern.required.length > 0 && pattern.source), "patterns carry conditions and source");
+const lifePalace = chart.palaces.find((palace) => palace.isLife)!;
+assert.equal(lifePalace.triad.length, 4, "san-fang-si-zheng has four palaces");
+assert.equal(lifePalace.triad[0], "Life", "triad starts at own palace");
+assert.equal(lifePalace.opposite, "Travel", "Life opposite is Travel");
+assert.ok(lifePalace.shierShen.boshi && lifePalace.shierShen.jiangQian && lifePalace.shierShen.suiQian, "twelve-spirits labels computed");
+assert.ok(composeLang("chart", chart, "").includes("石中隐玉"), "chart screen surfaces detected patterns");
+assert.ok(composeLang("palace", chart, "Life").includes("San-fang-si-zheng"), "palace reading surfaces triad linkage");
+console.log(`patterns ok: ${chart.patterns.map((pattern) => pattern.name).join(", ")}; triad ${lifePalace.triad.join("/")}`);
 console.log(`chart ok: ${chart.bureau}, Life at branch ${chart.palaces.find((p) => p.isLife)?.branchZh}, age ${chart.age}`);
 
 function referenceAstrolabe(input: BirthInput) {
@@ -363,6 +374,22 @@ let asyncTestsPassed = false;
     ["Should I see a doctor about this?", "health"],
     ["Will the hospital treatment help me?", "health"],
     ["Apakah sebaiknya pindah ke luar negeri?", "travel"],
+    // QA 2026-12-19 19:44: missing common EN/ID keywords.
+    ["Will I get over this breakup?", "love"],
+    ["Should I get engaged this year?", "love"],
+    ["When can I afford retirement?", "wealth"],
+    ["Will my interview go well?", "career"],
+    ["Will my passport application be approved?", "travel"],
+    ["Is my landlord raising things unfairly?", "property"],
+    ["Apakah saya perlu ke dokter?", "health"],
+    ["Apakah obat ini cocok untuk saya?", "health"],
+    ["Bagaimana penyakit saya ke depan?", "health"],
+    ["Kapan hutang saya lunas?", "wealth"],
+    ["Apakah kami akan putus?", "love"],
+    ["Kapan tunangan saya dilangsungkan?", "love"],
+    ["Bagaimana masa pensiun saya?", "wealth"],
+    ["Apakah paspor saya akan disetujui?", "travel"],
+    ["Apakah sebaiknya pindah kontrakan?", "property"],
   ] as const) assert.equal(customQuestionTopic(q), topic, `topic routes: ${q}`);
   assert.equal(askAligned('root = Screen("X","buy a house?",[v,e1,e2])\nv = VerdictCard("V","Travel Palace active, delay","n")\ne1 = EvidenceLine("Travel Palace: Tian Ji, Temple brightness")\ne2 = EvidenceLine("Career Palace: Tai Yang, Prosperous brightness")', "Is this a good month to buy a house?"), false, "house answer through Travel rejected");
   assert.equal(askAligned('root = Screen("X","buy a house?",[v,e1,e2])\nv = VerdictCard("V","Property Palace sets the house terms","n")\ne1 = EvidenceLine("Property Palace: Tian Fu, Prosperous brightness")\ne2 = EvidenceLine("Wealth Palace: Wu Qu, Level brightness")', "Is this a good month to buy a house?"), true, "house answer through Property accepted");
@@ -370,6 +397,18 @@ let asyncTestsPassed = false;
   const yearAsk = customQuestionAnswer(chart, "What does my chart say about career this year?");
   assert.ok(yearAsk.claims.some((c) => c.text.includes(String(chart.targetYear)) && /activated in \w{3} \d{4}/.test(c.text)), "this-year Ask names the year and its activating month");
   assert.ok(!customQuestionAnswer(chart, "What does my chart say about career?").claims.some((c) => c.text.includes("where this question lands")), "no timeframe, no transit claim");
+  // Gilang 2026-12-19: "how's my 2027 love forecast" got the generic
+  // year screen (Health lead, career/wealth/health claims, generic ranked
+  // months) and read vague. Year + topic must lead with the topic palace.
+  const chart2027 = computeChart(birth, "2027-06-15");
+  const love2027 = composeLang("ask", chart2027, "how's my 2027 love forecast");
+  assert.ok(love2027.includes("2027 LOVE FORECAST"), "2027 love Ask is titled as a love forecast");
+  assert.ok(love2027.includes("Spouse Palace") && love2027.includes("love and partnership"), "2027 love verdict rests on the Spouse Palace");
+  assert.ok(love2027.includes("ages 25 to 34 decade through this same Spouse Palace"), "2027 love names the Spouse decade covering the year");
+  assert.ok(love2027.includes("Tai Yin Lu"), "2027 love names the yearly transformation on the Spouse star");
+  assert.ok(love2027.includes("Strongest love months of 2027"), "ranked months are ranked for love, not the whole year");
+  assert.ok(!love2027.includes("shows how work and recognition move in 2027"), "2027 love drops the generic career claim");
+  assert.ok(!love2027.includes("shows where money gathers or leaks in 2027"), "2027 love drops the generic wealth claim");
   assert.ok(decadeLang.includes(`Ages ${selectedDecade.startAge}-${selectedDecade.endAge} activate the`), "decade evidence is a capitalised sentence");
   console.log("custom reading ok: deterministic routes, topic alignment gate, computed claim-level evidence");
 

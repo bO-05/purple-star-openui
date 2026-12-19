@@ -9,7 +9,7 @@
 import type { ChartFact, PalaceFact } from "./chart";
 import { GRID_ORDER, evidenceLine, palaceByName } from "./chart";
 import { DOUBLE_HOURS } from "./double-hours";
-import { readPalace, loveAnswer, compatAnswer, customQuestionAnswer, questionYear, yearForecast } from "./reading";
+import { readPalace, loveAnswer, compatAnswer, customQuestionAnswer, customQuestionTopic, questionYear, yearForecast } from "./reading";
 
 const q = (s: string) => JSON.stringify(s);
 
@@ -45,7 +45,7 @@ function grid(lang: Lang, chart: ChartFact): string {
   const centre = lang.add(
     `CentreCell(${q(chart.name)}, ${q(chart.birthLine)}, ${q(`${chart.bureau} ${chart.bureauZh}`)}, ${q(chart.lunarLine)}, ${q(
       chart.timeKnown
-        ? `Life Master ${chart.lifeMaster}. Body Master ${chart.bodyMaster}. ${correction} Tap any palace.`
+        ? `Life Master ${chart.lifeMaster}. Body Master ${chart.bodyMaster}. Four pillars ${chart.fourPillars.join(" ")}. ${correction} Tap any palace.`
         : `Birth time unknown. ${previewLabel} is a provisional preview, so palace and star placements can change with the birth double-hour. ${correction} Tap any palace.`,
     )})`,
   );
@@ -97,6 +97,19 @@ export function composeLang(intent: Intent, chart: ChartFact, arg: string, other
     const children = [g];
     if (!chart.timeKnown) children.push(hourScrubber(lang, chart));
     children.push(ev, ...paras);
+    if (chart.patterns.length) {
+      const patternText = chart.patterns.map((pattern) =>
+        `${pattern.name} (${pattern.level}, ${pattern.palaces.join(", ")} Palace): ${pattern.descriptionZh} Required: ${pattern.required.join("; ") || "classical conditions met"}.${pattern.bonus.length ? ` Supporting: ${pattern.bonus.join("; ")}.` : ""}${pattern.breaking.length ? ` Breaking signs: ${pattern.breaking.join("; ")}.` : ""} Source: ${pattern.source || "classical pattern tables"}.`,
+      ).join("\n\n");
+      children.push(lang.add(`TextBlock(${q(`Classical patterns detected by strict conditions, ${chart.patterns.length}:\n\n${patternText}`)})`));
+      children.push(lang.add(`EvidenceLine(${q(`Pattern detection: Renhuai123/ziwei-doushu strict classical tables (ding-gui, ding-fu, ding-pin) plus named patterns, MIT. Conditions shown are the detector's own required, supporting and breaking checks.`)})`));
+    }
+    if (chart.currentDingZa.length) {
+      const dingZaText = chart.currentDingZa.map((hit) =>
+        `${hit.name} (${hit.unit}, ages ${hit.startAge}-${hit.endAge}, ${hit.palace} Palace, status ${hit.status}): ${hit.note}. ${hit.detail}`,
+      ).join("\n\n");
+      children.push(lang.add(`TextBlock(${q(`Current-period miscellaneous patterns (ding-za):\n\n${dingZaText}`)})`));
+    }
     return lang.screen(chart.name === "Example chart" ? "EXAMPLE CHART · COMPUTED, NOT SAMPLED" : "YOUR CHART · COMPUTED, NOT SAMPLED", `${chart.name}, twelve palaces`, children);
   }
   if (intent === "palace") {
@@ -205,8 +218,9 @@ export function composeLang(intent: Intent, chart: ChartFact, arg: string, other
   if (intent === "ask") {
     const askedYear = questionYear(arg);
     if (askedYear && chart.targetYear === askedYear && chart.monthlyHoroscopes.length === 12) {
-      const f = yearForecast(chart, askedYear);
-      const verdict = lang.add(`VerdictCard(${q(`${askedYear} FORECAST · YEARLY TRANSIT`)}, ${q(f.verdict.text)}, ${q("Computed from the yearly transit, the decade covering this year, and all twelve monthly transits. Traditional reading for reflection and entertainment.")})`);
+      const f = yearForecast(chart, askedYear, customQuestionTopic(arg));
+      const topicLabel = f.topic === "general" || f.topic === "timing" ? "" : `${f.topic.toUpperCase()} `;
+      const verdict = lang.add(`VerdictCard(${q(`${askedYear} ${topicLabel}FORECAST · YOUR QUESTION: ${arg.trim()}`)}, ${q(f.verdict.text)}, ${q("Computed from the topic palace, yearly transformations landing on its stars, the decade covering this year, and all twelve monthly transits. Traditional reading for reflection and entertainment.")})`);
       const children = [verdict, lang.add(`EvidenceLine(${q(f.verdict.evidence)})`)];
       for (const claim of f.claims) {
         children.push(lang.add(`TextBlock(${q(claim.text)})`));
@@ -214,14 +228,14 @@ export function composeLang(intent: Intent, chart: ChartFact, arg: string, other
       }
       const rows = f.rankedMonths.map((r) => lang.add(`RankedRow(${r.rank}, ${q(r.month)}, ${q(r.why)})`));
       if (f.cautionMonth) rows.push(lang.add(`RankedRow(${rows.length + 1}, ${q(`Caution: ${f.cautionMonth.month}`)}, ${q(f.cautionMonth.why)})`));
-      children.push(lang.add(`RankedContacts(${q(`Strongest months of ${askedYear}, ranked by computed transits`)}, [${rows.join(", ")}])`));
+      children.push(lang.add(`RankedContacts(${q(f.topic === "general" || f.topic === "timing" ? `Strongest months of ${askedYear}, ranked by computed transits` : `Strongest ${f.topic} months of ${askedYear}, ranked by topic palace and its star transformations`)}, [${rows.join(", ")}])`));
       const months = chart.monthlyHoroscopes.map((m) => {
         const transit = `${m.stemBranch} · ${m.transformations.map((t) => `${t.key} ${t.star}`).join(" · ")}`;
         return lang.add(`MonthCell(${q(m.monthLabel)}, ${q(m.focus)}, ${q(m.action)}, ${q(transit)}, ${q(m.evidence)})`);
       });
       children.push(lang.add(`TimingCalendar(${q(`${askedYear}, twelve computed monthly palaces`)}, [${months.join(", ")}])`));
       children.push(lang.add(`BoundaryNote(${q("That is the full free year: yearly transit, decade, ranked months, and the twelve-month calendar. The Pass adds every palace in depth, the complete 108-page report, and timing for saved people. $14.99 a month on Whop at launch.")})`));
-      return lang.screen(`ASK YOUR CHART · ${askedYear} FORECAST`, `${askedYear}, month by month`, children);
+      return lang.screen(`ASK YOUR CHART · ${askedYear} ${topicLabel}FORECAST`, f.topic === "general" || f.topic === "timing" ? `${askedYear}, month by month` : `${askedYear} ${f.topic}, month by month`, children);
     }
     const answer = customQuestionAnswer(chart, arg);
     const verdict = lang.add(`VerdictCard(${q(`YOUR QUESTION · ${answer.question}`)}, ${q(answer.verdict.text)}, ${q("Each reading paragraph has its computed placement beneath it. Traditional reading for reflection and entertainment.")})`);

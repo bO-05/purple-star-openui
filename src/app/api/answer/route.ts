@@ -230,11 +230,11 @@ export async function POST(req: Request) {
         const slim = (c: typeof chart) => {
           const cur = c.decades.findIndex((d) => d.current);
           return {
-            name: c.name, bureau: c.bureau, age: c.age, targetDate: c.targetDate,
+            name: c.name, bureau: c.bureau, age: c.age, targetDate: c.targetDate, fourPillars: c.fourPillars, patterns: c.patterns.map((pattern) => ({ name: pattern.name, level: pattern.level, palaces: pattern.palaces, required: pattern.required, breaking: pattern.breaking, source: pattern.source })),
             palaces: c.palaces.map((p) => ({
               name: p.name, zh: p.zh, branchZh: p.branchZh, isLife: p.isLife, isCurrentDecade: p.isCurrentDecade,
               major: p.major.map((s) => ({ name: s.name, zh: s.zh, brightness: s.brightness, ...(s.siHua ? { siHua: s.siHua } : {}) })),
-              ...(p.borrowedFrom ? { borrowedFrom: p.borrowedFrom } : {}),
+              ...(p.borrowedFrom ? { borrowedFrom: p.borrowedFrom } : {}), triad: p.triad,
             })),
             decades: c.decades.slice(Math.max(0, cur - 1), cur + 2),
             daily: slimTransit(c.dailyAlmanac?.daily),

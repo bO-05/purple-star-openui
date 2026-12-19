@@ -3,6 +3,9 @@
 // Entry point is generateTrueSolarChart, which applies longitude and clock time.
 // Plain generateChart ignores longitude, so nothing here calls it directly.
 import { generateTrueSolarChart } from "@/engine/ziwei/chart-entry";
+import { detectPatterns } from "@/engine/ziwei/patterns";
+import { getCurrentDingZa } from "@/engine/ziwei/patterns-dingza";
+import { boshiShenName, jiangQianShenName, suiQianShenName, shierShenLabel } from "@/engine/ziwei/shier-shen";
 import type { ZiweiChart, Palace } from "@/engine/ziwei/types";
 import {
   calculateTrueSolarTime,
@@ -54,6 +57,31 @@ export interface PalaceFact {
   isCurrentDecade: boolean;
   empty: boolean;
   borrowedFrom: string;
+  opposite: string;
+  triad: string[]; // san-fang-si-zheng: this palace, its two triad palaces, opposite
+  shierShen: { boshi: string; jiangQian: string; suiQian: string };
+}
+
+export interface PatternFact {
+  name: string; // classical pattern name, Chinese
+  level: "excellent" | "good" | "neutral" | "caution";
+  descriptionZh: string;
+  palaces: string[];
+  required: string[];
+  bonus: string[];
+  breaking: string[];
+  source: string;
+}
+
+export interface DingZaFact {
+  name: string;
+  note: string;
+  status: string;
+  unit: string;
+  startAge?: number;
+  endAge?: number;
+  palace: string;
+  detail: string;
 }
 
 export interface TransformationFact {
@@ -127,6 +155,10 @@ export interface ChartFact {
   longitudeCorrectionMinutes: number;
   equationOfTimeMinutes: number;
   totalCorrectionMinutes: number;
+  fourPillars: string[];
+  yinYangGender: string;
+  patterns: PatternFact[];
+  currentDingZa: DingZaFact[];
   palaces: PalaceFact[]; // branch order 0-11
   decades: { startAge: number; endAge: number; palace: string; zh: string; current: boolean }[];
   dailyAlmanac: DailyAlmanacFact;
@@ -176,9 +208,14 @@ function starFact(s: Palace["stars"][number]): StarFact {
 }
 
 function palaceFacts(chart: ZiweiChart): PalaceFact[] {
+  const nameAt = (branch: number) => {
+    const found = chart.palaces.find((q) => q.branch === ((branch % 12) + 12) % 12);
+    return found ? palaceEn(found.name).en : "";
+  };
   return chart.palaces.map((p) => {
     const meta = palaceEn(p.name);
     const stars = p.stars.map(starFact);
+    const shier = (zh: string) => `${shierShenLabel(zh, "en")} ${zh}`;
     return {
       branch: p.branch,
       branchZh: BRANCH_ZH[p.branch],
@@ -192,6 +229,13 @@ function palaceFacts(chart: ZiweiChart): PalaceFact[] {
       isCurrentDecade: !!p.isCurrentDaXian,
       empty: !!p.isEmpty,
       borrowedFrom: p.borrowedFromName ? palaceEn(p.borrowedFromName).en : "",
+      opposite: nameAt(p.branch + 6),
+      triad: [nameAt(p.branch), nameAt(p.branch + 4), nameAt(p.branch + 8), nameAt(p.branch + 6)],
+      shierShen: {
+        boshi: shier(boshiShenName(chart.lunarInfo.yearStem, chart.birthInfo.gender, p.branch)),
+        jiangQian: shier(jiangQianShenName(chart.lunarInfo.yearBranch, p.branch)),
+        suiQian: shier(suiQianShenName(chart.lunarInfo.yearBranch, p.branch)),
+      },
     };
   });
 }
@@ -398,6 +442,28 @@ export function computeChart(input: BirthInput, targetDate: string | Date = new 
     longitudeCorrectionMinutes: solar.longitudeCorrectionMinutes,
     equationOfTimeMinutes: solar.equationOfTimeMinutes,
     totalCorrectionMinutes: solar.totalCorrectionMinutes,
+    fourPillars: chart.lunarInfo.fourPillars ? [...chart.lunarInfo.fourPillars] : [],
+    yinYangGender: chart.yinYangGender ?? "",
+    patterns: detectPatterns(chart).map((pattern) => ({
+      name: pattern.name,
+      level: pattern.level,
+      descriptionZh: pattern.description,
+      palaces: pattern.palaces.map((name) => palaceEn(name).en),
+      required: pattern.conditions?.required ?? [],
+      bonus: pattern.conditions?.bonus ?? [],
+      breaking: pattern.conditions?.breaking ?? [],
+      source: pattern.source ?? "",
+    })),
+    currentDingZa: getCurrentDingZa(chart).map((hit) => ({
+      name: hit.name,
+      note: hit.note,
+      status: hit.status,
+      unit: hit.unit,
+      startAge: hit.startAge,
+      endAge: hit.endAge,
+      palace: hit.palaceName ? palaceEn(hit.palaceName).en : "",
+      detail: hit.detail ?? "",
+    })),
     palaces,
     decades: chart.daXians.map((d, i) => ({
       startAge: d.startAge, endAge: d.endAge,

@@ -63,7 +63,7 @@ npm run generate
 
 - OpenUI packages provide the component model, streaming renderer, and Gateway integration.
 - `iztro` and `lunar-javascript` provide chart and calendar calculations.
-- The vendored chart engine is derived from `Renhuai123/ziwei-doushu`, under its included MIT license.
+- The vendored chart engine and strict classical pattern detectors are derived from `Renhuai123/ziwei-doushu`, under its included MIT license. The upstream CC BY 4.0 interpretation dataset is not bundled; Ni Haixia quotations (CC BY-NC-SA, non-commercial) are not used.
 - `tz-lookup` assists with historical timezone lookup.
 - IBM Plex fonts are distributed under the SIL Open Font License.
 

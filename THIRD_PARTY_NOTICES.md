@@ -5,6 +5,18 @@ own licence. Commercial use is permitted under every licence below.
 
 ## Chart engine
 
+- **Renhuai123/ziwei-doushu**, vendored chart engine and classical
+  pattern detectors under `src/engine/`, https://github.com/Renhuai123/ziwei-doushu,
+  MIT License, Copyright (c) 2026 紫微研究. Full text in `src/engine/LICENSE`.
+  Vendored modules include the true-solar-time chart entry, school tables,
+  strict classical pattern tables (ding-gui, ding-fu, ding-pin, ding-za),
+  named pattern detection, and twelve-spirits labels.
+- The upstream interpretation dataset (CC BY 4.0) is not bundled in this
+  build. If dataset text is added later, keep the CC BY attribution naming
+  Ouranic, the dataset version, and the repository link.
+- Ni Haixia Tianji quotations upstream are CC BY-NC-SA 4.0, non-commercial.
+  They are not used in this app or the paid product.
+
 - **iztro** 2.6.5, Zi Wei Dou Shu chart generation,
   https://github.com/SylarLong/iztro, MIT License,
   Copyright (c) 2023 All Contributors.
@@ -27,7 +39,7 @@ The software is provided as is, without warranty. Full text ships in
 
 ## What this means for Purple Star
 
-- Selling readings, subscriptions, and reports built on iztro is allowed.
+- Selling readings, subscriptions, and reports built on iztro and the MIT Renhuai engine is allowed.
   No royalty, no revenue share, no obligation to open-source our code.
 - Keep this file, and the iztro copyright notice inside it, in any
   distributed copy of the app or its source.

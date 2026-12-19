@@ -82,6 +82,10 @@ export function readPalace(chart: ChartFact, palaceName: string): PalaceReading 
       `Harder stars here: ${sha.map((s) => `${s.name} ${s.zh}`).join(", ")}. They add friction and speed. The palace works, and it costs more effort than the same palace in a calmer chart.`,
     );
   }
+  const triadPalaces = p.triad.map((name) => palaceByName(chart, name));
+  paragraphs.push(
+    `San-fang-si-zheng linkage: the ${p.name} Palace is read with ${triadPalaces.slice(1).map((q) => `the ${q.name} Palace (${q.major.length ? q.major.map((star) => star.name).join(" + ") : `empty, borrows ${q.borrowedFrom}`})`).join(", ")}. A practitioner weighs those four together, so strength or friction there changes how this palace lands. Twelve-spirits labels here: Boshi ${p.shierShen.boshi}, Jiang-qian ${p.shierShen.jiangQian}, Sui-qian ${p.shierShen.suiQian}.`,
+  );
   if (p.daXianAge) {
     paragraphs.push(
       `This palace runs the decade from age ${p.daXianAge[0]} to ${p.daXianAge[1]}. ${p.isCurrentDecade ? "That decade is the current one, so this palace is loud right now." : "Outside those years it stays in the background."}`,
@@ -276,16 +280,20 @@ export function customQuestionTopic(question: string): CustomQuestionTopic {
   // Indonesian possessive suffixes -ku/-mu/-nya attach to the noun
   // (kesehatanku, rumahku, anakku, uangku) and broke the trailing
   // word boundary, dropping those Asks to general (QA 2026-12-19 18:44).
+  // QA 2026-12-19 19:44: common EN/ID words missing entirely (breakup,
+  // engaged, retirement, interview, passport, landlord, dokter, obat,
+  // penyakit, hutang, putus, tunangan, pensiun, paspor, kontrakan)
+  // dropped to general/timing; kontrakan lost to pindah=travel.
   const id = "(?:ku|mu|nya)?";
-  if (new RegExp(`\\b(house|home|property|apartment|flat|mortgage|rent|land|real estate|(?:rumah|apartemen|properti|tanah|sewa|kos)${id}|kpr)\\b`).test(q)) return "property";
+  if (new RegExp(`\\b(house|home|property|apartment|flat|mortgage|rent|landlord|land|real estate|(?:rumah|apartemen|properti|tanah|sewa|kos|kontrakan)${id}|kpr)\\b`).test(q)) return "property";
   if (new RegExp(`\\b(child|children|kid|kids|baby|pregnan\\w*|fertility|son|daughter|(?:anak|bayi|kehamilan)${id}|hamil)\\b`).test(q)) return "children";
   if (new RegExp(`\\b(parent|parents|mother|father|mom|dad|family|sibling|brother|sister|orang tua|(?:ibu|ayah|keluarga|kakak|adik|saudara)${id})\\b`).test(q)) return "family";
-  if (new RegExp(`\\b(move abroad|moving abroad|relocat\\w*|emigrat\\w*|abroad|overseas|travel|visa|migrate|migration|pindah|luar negeri|merantau|(?:perjalanan|wisata)${id})\\b`).test(q)) return "travel";
+  if (new RegExp(`\\b(move abroad|moving abroad|relocat\\w*|emigrat\\w*|abroad|overseas|travel|visa|passport|migrate|migration|pindah|luar negeri|merantau|paspor|(?:perjalanan|wisata)${id})\\b`).test(q)) return "travel";
   if (new RegExp(`\\b(study|studying|school|university|degree|masters?|phd|exam|learn|learning|course|scholarship|(?:kuliah|sekolah|ujian|beasiswa|jurusan|wisuda)${id}|belajar)\\b`).test(q)) return "study";
-  if (new RegExp(`\\b(health|energy|stress|body|sleep|recovery|recover|sick|illness|pain|anxiety|burnout|doctor|hospital|treatment|(?:kesehatan|badan|energi|nyeri)${id}|sehat|sakit|tidur|lelah|stres|cemas)\\b`).test(q)) return "health";
-  if (new RegExp(`\\b(love|relationship|partner|romance|romantic|marriage|marry|spouse|dating|boyfriend|girlfriend|husband|wife|wedding|divorce|patterns?|repeat(?:ing|s)?|meet (?:my|a) (?:partner|wife|husband)|(?:cinta|pasangan|pacar|pernikahan|jodoh|hubungan|suami|istri)${id}|menikah)\\b`).test(q)) return "love";
-  if (new RegExp(`\\b(wealth|money|income|salary|finance|finances|financial|savings?|save|debt|loan|invest(?:ing|ment)?|rich|business profit|(?:uang|gaji|penghasilan|tabungan|utang|pinjaman|investasi|rezeki|keuangan)${id}|kaya)\\b`).test(q)) return "wealth";
-  if (new RegExp(`\\b(career|job|work|workplace|promotion|boss|business|profession|role|quit|resign|startup|freelance|hire|fired|offer|(?:karier|pekerjaan|bos|promosi|usaha|bisnis|kantor)${id}|kerja|bekerja)\\b`).test(q)) return "career";
+  if (new RegExp(`\\b(health|energy|stress|body|sleep|recovery|recover|sick|illness|pain|anxiety|burnout|doctor|hospital|treatment|(?:kesehatan|badan|energi|nyeri|penyakit|obat)${id}|sehat|sakit|tidur|lelah|stres|cemas|dokter)\\b`).test(q)) return "health";
+  if (new RegExp(`\\b(love|relationship|partner|romance|romantic|marriage|marry|spouse|dating|boyfriend|girlfriend|husband|wife|wedding|divorce|breakup|break up|engaged|engagement|patterns?|repeat(?:ing|s)?|meet (?:my|a) (?:partner|wife|husband)|(?:cinta|pasangan|pacar|pernikahan|jodoh|hubungan|suami|istri|tunangan)${id}|menikah|putus)\\b`).test(q)) return "love";
+  if (new RegExp(`\\b(wealth|money|income|salary|finance|finances|financial|savings?|save|debt|loan|invest(?:ing|ment)?|rich|retire\\w*|business profit|(?:uang|gaji|penghasilan|tabungan|utang|hutang|pinjaman|investasi|rezeki|keuangan|pensiun)${id}|kaya)\\b`).test(q)) return "wealth";
+  if (new RegExp(`\\b(career|job|work|workplace|promotion|boss|business|profession|role|quit|resign|startup|freelance|hire|fired|interview|offer|(?:karier|pekerjaan|bos|promosi|usaha|bisnis|kantor)${id}|kerja|bekerja)\\b`).test(q)) return "career";
   if (new RegExp(`\\b(when|timing|month|year|decade|turns?|period|soon|forecast|kapan|(?:waktu|tahun|bulan)${id})\\b`).test(q)) return "timing";
   return "general";
 }
@@ -299,15 +307,15 @@ export const TOPIC_PALACES: Record<CustomQuestionTopic, string[]> = {
   family: ["Parents"], travel: ["Travel"], study: ["Parents", "Career"], general: ["Life"],
 };
 const TOPIC_WORDS: Record<CustomQuestionTopic, RegExp> = {
-  career: /career|job|work|business|role|promotion|karier|kerja|pekerjaan|usaha|bisnis/i,
-  wealth: /wealth|money|income|savings|invest|uang|gaji|tabungan|rezeki/i,
-  love: /love|partner|relationship|spouse|marriage|wedding|divorce|cinta|pasangan|jodoh|menikah|rumah tangga/i,
+  career: /career|job|work|business|role|promotion|interview|karier|kerja|pekerjaan|usaha|bisnis/i,
+  wealth: /wealth|money|income|savings|invest|retire|uang|gaji|tabungan|rezeki|hutang|pensiun/i,
+  love: /love|partner|relationship|spouse|marriage|wedding|divorce|breakup|engaged|cinta|pasangan|jodoh|menikah|rumah tangga|putus|tunangan/i,
   timing: /month|year|decade|timing|period|bulan|tahun|waktu/i,
-  health: /health|energy|sleep|recovery|body|doctor|hospital|kesehatan|sehat|tidur|energi|rumah sakit/i,
-  property: /house|home|property|mortgage|rent|rumah|properti|tanah/i,
+  health: /health|energy|sleep|recovery|body|doctor|hospital|kesehatan|sehat|tidur|energi|rumah sakit|dokter|obat|penyakit/i,
+  property: /house|home|property|mortgage|rent|landlord|rumah|properti|tanah|kontrakan/i,
   children: /child|children|kid|anak|bayi/i,
   family: /parent|family|mother|father|orang tua|ibu|ayah|keluarga/i,
-  travel: /abroad|move|moving|travel|relocat|overseas|pindah|merantau|perjalanan/i,
+  travel: /abroad|move|moving|travel|relocat|overseas|passport|pindah|merantau|perjalanan|paspor/i,
   study: /study|degree|school|university|exam|learn|kuliah|belajar|ujian/i,
   general: /./,
 };
@@ -472,6 +480,7 @@ export function customQuestionAnswer(chart: ChartFact, rawQuestion: string): Cus
 // 108-page report, every palace in depth, and saved-people timing.
 export interface YearForecast {
   year: number;
+  topic: CustomQuestionTopic;
   verdict: GroundedClaim;
   claims: GroundedClaim[];
   rankedMonths: { rank: number; month: string; why: string }[];
@@ -485,12 +494,97 @@ export function questionYear(question: string): number | null {
   return year >= 2025 && year <= 2035 ? year : null;
 }
 
-export function yearForecast(chart: ChartFact, year: number): YearForecast {
+export function yearForecast(chart: ChartFact, year: number, topic: CustomQuestionTopic = "general"): YearForecast {
   const yearly = chart.dailyAlmanac.yearly;
   const birthYear = Number(chart.birthLine.slice(0, 4));
   const nominalAge = year - birthYear + 1;
   const decade = chart.decades.find((d) => nominalAge >= d.startAge && nominalAge <= d.endAge) ?? chart.decades.find((d) => d.current) ?? chart.decades[0];
   const trans = yearly.transformations.map((t) => `${t.star} ${t.key}`).join(", ");
+  // A year plus a life area ("how's my 2027 love forecast") must answer
+  // that area. The generic year screen led with the yearly palace, then
+  // career/wealth/health, leaving love as one claim in four and ranking
+  // months for the whole year, so a precise question read vague
+  // (Gilang, 2026-12-19). Topic years lead with the topic palace, name
+  // yearly transformations landing on its stars, use the decade covering
+  // the year, and rank months by topic activation + those transformations.
+  if (topic !== "general" && topic !== "timing") {
+    const primaryName = TOPIC_PALACES[topic][0];
+    const primary = palaceByName(chart, primaryName);
+    const primaryStars = new Set(primary.major.map((st) => st.name));
+    const yearlyHits = yearly.transformations.filter((t) => primaryStars.has(t.star));
+    const support: Record<string, string[]> = {
+      love: ["Life", "Fortune", "Travel"], career: ["Life", "Travel", "Wealth"],
+      wealth: ["Career", "Property", "Fortune"], health: ["Fortune", "Life"],
+      property: ["Wealth", "Fortune"], children: ["Life", "Fortune"],
+      family: ["Life", "Siblings"], travel: ["Career", "Life"], study: ["Career", "Fortune"],
+    };
+    const topicLabel = topic === "love" ? "love and partnership" : topic;
+    const hitText = yearlyHits.length
+      ? ` The ${year} yearly transformations land directly on this palace: ${yearlyHits.map((t) => `${t.star} ${t.key}`).join(", ")}.`
+      : ` No ${year} yearly transformation lands on its major stars, so the year works through timing below rather than rewriting the pattern.`;
+    const decadeText = decade
+      ? decade.palace === primaryName
+        ? ` ${year} also sits inside the ages ${decade.startAge} to ${decade.endAge} decade through this same ${primaryName} Palace, which makes it a foreground year for ${topicLabel}, not background weather.`
+        : ` ${year} sits inside the ages ${decade.startAge} to ${decade.endAge} decade through the ${decade.palace} Palace, so that decade colours how ${topicLabel} moves.`
+      : "";
+    const base = groundedClaim(chart, primaryName,
+      `is where your ${year} ${topicLabel} question lands`,
+      topic === "love"
+        ? "Use the ranked months for the plain conversation, a first meeting, or naming the commitment. Keep the caution month for repair, not ultimatums."
+        : `Use the ranked months below for the largest ${topicLabel} move, and keep the caution month for finishing and repair.`);
+    const verdict: GroundedClaim = {
+      text: `${base.text}${hitText}${decadeText} The yearly transit itself sits in the ${yearly.palace} Palace (${yearly.stemBranch}), which is the stage, not the answer to this question.`,
+      evidence: `${base.evidence} ${chart.dailyAlmanac.evidence[2] ?? ""}`.trim(),
+    };
+    const claims: GroundedClaim[] = [];
+    if (decade && decade.palace !== primaryName) {
+      claims.push(groundedClaim(chart, decade.palace,
+        `carries the ages ${decade.startAge} to ${decade.endAge} decade covering ${year}, so it sets the longer pressure around ${topicLabel}`,
+        `Judge ${year} as one year inside that decade. A single month does not overturn it.`));
+    }
+    for (const name of support[topic] ?? ["Life", "Fortune"]) {
+      if (name === primaryName || claims.some((c) => c.evidence.startsWith(`${name} Palace`))) continue;
+      claims.push(groundedClaim(chart, name,
+        topic === "love" && name === "Life" ? `sets how fast trust is offered or withheld through ${year}`
+          : topic === "love" && name === "Fortune" ? `shows the private weather you bring into partnership through ${year}`
+          : topic === "love" && name === "Travel" ? `shows who you meet when ${year} moves you out of the usual setting`
+          : `colours ${topicLabel} through ${year}`,
+        topic === "love" ? "Notice this pattern in the ranked months before calling a meeting or a conflict fate."
+          : `Let this palace qualify the ${primaryName} reading rather than replace it.`));
+    }
+    const score = (m: ChartFact["monthlyHoroscopes"][number]) => {
+      let sc = 0;
+      if (m.palace === primaryName) sc += 6;
+      else if ((support[topic] ?? []).includes(m.palace)) sc += 2;
+      for (const t of m.transformations) {
+        const weight = t.key.includes("Lu") ? 3 : t.key.includes("Ji") ? -3 : 2;
+        sc += primaryStars.has(t.star) ? weight * 2 : weight / 2;
+      }
+      return sc;
+    };
+    const ranked = [...chart.monthlyHoroscopes].sort((a, b) => score(b) - score(a));
+    const why = (m: ChartFact["monthlyHoroscopes"][number]) => {
+      const hits = m.transformations.filter((t) => primaryStars.has(t.star));
+      const loveAction: Record<string, string> = {
+        Spouse: "Renegotiate one shared commitment and agree who owns the next step.",
+        Fortune: "Rest first, then have the conversation. Tired readings of a partner are usually wrong.",
+        Life: "Say what you actually want before expecting a partner to guess it.",
+        Travel: "Change the setting. New rooms and new routes are where this chart meets people.",
+        Property: "Shared space, rent, or living arrangements surface. Settle who carries what, in plain numbers.",
+        Wealth: "Money shared or owed becomes the relationship topic. Put it on the table early.",
+        Career: "Work hours and recognition compete with partnership. Protect one evening that work cannot take.",
+        Health: "Energy is the limit this month. Repair and rest before ultimatums.",
+      };
+      const action = topic === "love" ? (loveAction[m.palace] ?? m.action) : m.action;
+      return `${m.palace} Palace activated, ${m.stemBranch}, ${m.transformations.map((t) => `${t.star} ${t.key}`).join(", ")}.${hits.length ? ` ${hits.map((t) => `${t.star} ${t.key}`).join(", ")} lands on the ${primaryName} Palace star.` : ""} ${action}`;
+    };
+    const worst = ranked[ranked.length - 1];
+    return {
+      year, topic, verdict, claims,
+      rankedMonths: ranked.slice(0, 3).map((m, i) => ({ rank: i + 1, month: m.monthLabel, why: why(m) })),
+      cautionMonth: worst ? { month: worst.monthLabel, why: why(worst) } : null,
+    };
+  }
   const verdict = groundedClaim(chart, yearly.palace,
     `carries the ${year} yearly transit (${yearly.stemBranch}), so this palace sets the year's main stage${trans ? `, with ${trans}` : ""}`,
     decade ? `It runs inside the ages ${decade.startAge} to ${decade.endAge} decade through the ${decade.palace} Palace, so judge ${year} as one year of that longer cycle, not a reset.` : `Judge ${year} against the longer decade cycle, not as a reset.`,
@@ -514,7 +608,7 @@ export function yearForecast(chart: ChartFact, year: number): YearForecast {
     `${m.palace} Palace activated, ${m.stemBranch}${m.transformations.length ? `, ${m.transformations.map((t) => `${t.star} ${t.key}`).join(", ")}` : ""}. ${m.action}`;
   const worst = ranked[ranked.length - 1];
   return {
-    year, verdict, claims,
+    year, topic, verdict, claims,
     rankedMonths: ranked.slice(0, 3).map((m, i) => ({ rank: i + 1, month: m.monthLabel, why: why(m) })),
     cautionMonth: worst && score(worst) < 0 ? { month: worst.monthLabel, why: why(worst) } : null,
   };
