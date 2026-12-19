@@ -126,6 +126,10 @@ export default function Page() {
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
+    // Every ask() is a new screen. Leaving the solo-compat panel up hid
+    // that screen behind it (nav, preset, and custom Ask all dead-ended
+    // on "No partner?" until a solo-panel chip was tapped, QA 2026-12-19).
+    setSoloPrompt(false);
     setError("");
     setNotice("");
     setActiveQ(intent);

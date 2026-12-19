@@ -360,6 +360,7 @@ let asyncTestsPassed = false;
   assert.ok(pageSource.includes('onClick={() => { setQuestion(prompt); void ask("ask", prompt); }}'), "Ask chips use the shared cancellation path");
   assert.ok(pageSource.includes('if (submitted) void ask("ask", submitted);'), "custom questions use the shared cancellation path");
   assert.ok(pageSource.includes('hidden={soloPrompt && !hasPartner}'), "solo compat panel hides the previous article instead of stacking above it");
+  assert.ok(pageSource.includes("setSoloPrompt(false);\n    setError(\"\");"), "every ask() clears the solo panel so nav/preset/custom screens are not hidden behind it");
   assert.ok(pageSource.includes('ref={soloRef}'), "solo compat panel takes scroll and focus when it opens");
   console.log("early Ask wiring ok: initial chart and both submission controls share cancellation");
   console.log("native action source ok: no custom events, Renderer action and parse callbacks");

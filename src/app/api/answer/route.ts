@@ -207,7 +207,11 @@ export async function POST(req: Request) {
     // Only free-text Ask goes to the model, with a hard timeout so a slow
     // Gateway falls back to the local answer instead of hanging the tap.
     let fallbackReason: FallbackReason = "not-ask";
-    if (intent === "ask" && !askedYear) {
+    // Clear life-area topics answer deterministically: model attempts were
+    // off-topic or timed out at 20s before falling back (audit 2026-12-19).
+    // Model still writes general/timing questions, behind the alignment gate.
+    const askTopic = intent === "ask" ? customQuestionTopic(question) : "general";
+    if (intent === "ask" && !askedYear && (askTopic === "general" || askTopic === "timing")) {
       if (!askLimiter.allow(clientIp(req))) {
         fallbackReason = "rate-limit";
       } else {
