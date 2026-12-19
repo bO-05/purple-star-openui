@@ -72,6 +72,7 @@ export default function Page() {
   const [activeQ, setActiveQ] = useState("chart");
   const [question, setQuestion] = useState("");
   const answerRef = useRef<HTMLDivElement>(null);
+  const soloRef = useRef<HTMLElement>(null);
   const stepHeadRef = useRef<HTMLHeadingElement>(null);
   const stepMounted = useRef(false);
   const [step, setStep] = useState(0);
@@ -246,6 +247,16 @@ export default function Page() {
     if (!stepMounted.current) { stepMounted.current = true; return; }
     stepHeadRef.current?.focus({ preventScroll: true });
   }, [step]);
+  // Opening Compatibility used to leave the previous article (e.g. Love)
+  // visible under the solo panel, reading as part of the compat screen
+  // (QA 2026-12-19, twice). The answer hides while the panel is open and
+  // focus lands on the panel heading.
+  useEffect(() => {
+    if (soloPrompt && !hasPartner) {
+      soloRef.current?.scrollIntoView({ behavior: "auto", block: "start" });
+      soloRef.current?.querySelector<HTMLElement>("#solo-heading")?.focus({ preventScroll: true });
+    }
+  }, [soloPrompt, hasPartner]);
 
   // Any birth city, looked up server-side through Monid. The ten built-in
   // cities stay as the offline fallback; a failed lookup keeps the city
@@ -502,8 +513,8 @@ export default function Page() {
         </form>
       </section>
       {soloPrompt && !hasPartner ? (
-        <section className="solo-panel" aria-labelledby="solo-heading">
-          <h2 id="solo-heading">No partner? Your chart still answers.</h2>
+        <section className="solo-panel" aria-labelledby="solo-heading" ref={soloRef}>
+          <h2 id="solo-heading" tabIndex={-1}>No partner? Your chart still answers.</h2>
           <p>Compatibility needs two charts. Everything else reads yours alone. Pick a solo reading, or add a partner if you have one.</p>
           <div className="chips" role="group" aria-label="Solo readings">
             <button type="button" className="chip" onClick={() => { setSoloPrompt(false); void ask("chart"); }}>My chart</button>
@@ -516,6 +527,7 @@ export default function Page() {
       ) : null}
       {error ? <p className="error" role="alert">{error}</p> : null}
       {notice ? <p className="error" role="status">{notice}</p> : null}
+      {soloPrompt && !hasPartner ? null : (
       <p className="stream-state" role="status">
         {streaming
           ? lang.includes("root")
@@ -523,13 +535,14 @@ export default function Page() {
             : "Loading your screen…"
           : "Answer rendered from OpenUI Lang."}
       </p>
+      )}
 
-      {streaming && !lang.includes("root") ? (
+      {streaming && !lang.includes("root") && !(soloPrompt && !hasPartner) ? (
         <div className="answer-skeleton" role="status" aria-label="Loading your screen">
           <p>Reading your chart…</p><span /><span /><span />
         </div>
       ) : null}
-      <div id="answer" ref={answerRef} tabIndex={-1} aria-busy={streaming} style={{ opacity: streaming ? 0.45 : 1, pointerEvents: streaming ? "none" : undefined, transition: "opacity 160ms ease" }}>
+      <div id="answer" ref={answerRef} tabIndex={-1} aria-busy={streaming} hidden={soloPrompt && !hasPartner} style={{ display: soloPrompt && !hasPartner ? "none" : undefined, opacity: streaming ? 0.45 : 1, pointerEvents: streaming ? "none" : undefined, transition: "opacity 160ms ease" }}>
       <Renderer
         response={lang || null}
         library={library}
@@ -542,7 +555,7 @@ export default function Page() {
       />
       </div>
 
-      {lang.includes("root") && !streaming ? (
+      {lang.includes("root") && !streaming && !(soloPrompt && !hasPartner) ? (
         <div className="share-row">
           <button
             type="button"
@@ -557,7 +570,7 @@ export default function Page() {
         </div>
       ) : null}
 
-      {showLang ? (
+      {showLang && !(soloPrompt && !hasPartner) ? (
         <section className="lang-box" aria-label="OpenUI Lang source">
           <h2>The Lang behind this screen</h2>
           <p>The active adapter writes these lines. The Renderer draws each component as its line streams in.</p>
