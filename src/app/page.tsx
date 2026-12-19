@@ -241,8 +241,10 @@ export default function Page() {
   }, [ask, birth]);
 
   useEffect(() => {
-    if (notice || error) document.querySelector(".error")?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [notice, error]);
+    // Errors scroll into view; notices (share confirmation) must not yank
+    // the page away from the button the user just tapped (QA 2026-12-19).
+    if (error) document.querySelector(".error")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [error]);
   useEffect(() => {
     if (!stepMounted.current) { stepMounted.current = true; return; }
     stepHeadRef.current?.focus({ preventScroll: true });

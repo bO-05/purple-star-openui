@@ -144,7 +144,7 @@ export function composeLang(intent: Intent, chart: ChartFact, arg: string, other
     const detail = lang.add(
       `DecadeBreakdown(${q(ages)}, ${q(`${palace.name} Palace ${palace.zh}`)}, ${q(palace.branchZh)}, ${q(decade.current ? "yes" : "")}, ${starChips(lang, palace)})`,
     );
-    const decadeEvidence = lang.add(`EvidenceLine(${q(`${ages} activates the ${palace.name} Palace ${palace.zh} at ${palace.branchZh}. ${decade.current ? `Current age ${chart.age} sits inside this decade.` : `Current age ${chart.age} sits outside this decade.`}`)})`);
+    const decadeEvidence = lang.add(`EvidenceLine(${q(`Ages ${decade.startAge}-${decade.endAge} activate the ${palace.name} Palace ${palace.zh} at ${palace.branchZh}. ${decade.current ? `Current age ${chart.age} sits inside this decade.` : `Current age ${chart.age} sits outside this decade.`}`)})`);
     const palaceEvidence = lang.add(`EvidenceLine(${q(evidenceLine(palace))})`);
     const reading = readPalace(chart, decade.palace).paragraphs.slice(0, 2).map((text) => lang.add(`TextBlock(${q(text)})`));
     return lang.screen("DECADE PALACE · COMPUTED", `Ages ${decade.startAge} to ${decade.endAge}, ${palace.name} Palace`, [detail, decadeEvidence, palaceEvidence, ...reading]);

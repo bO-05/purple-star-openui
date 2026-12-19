@@ -337,6 +337,11 @@ let asyncTestsPassed = false;
   ] as const) assert.equal(customQuestionTopic(q), topic, `topic routes: ${q}`);
   assert.equal(askAligned('root = Screen("X","buy a house?",[v,e1,e2])\nv = VerdictCard("V","Travel Palace active, delay","n")\ne1 = EvidenceLine("Travel Palace: Tian Ji, Temple brightness")\ne2 = EvidenceLine("Career Palace: Tai Yang, Prosperous brightness")', "Is this a good month to buy a house?"), false, "house answer through Travel rejected");
   assert.equal(askAligned('root = Screen("X","buy a house?",[v,e1,e2])\nv = VerdictCard("V","Property Palace sets the house terms","n")\ne1 = EvidenceLine("Property Palace: Tian Fu, Prosperous brightness")\ne2 = EvidenceLine("Wealth Palace: Wu Qu, Level brightness")', "Is this a good month to buy a house?"), true, "house answer through Property accepted");
+  // QA 2026-12-19 08:44: "career this year" must answer the timeframe.
+  const yearAsk = customQuestionAnswer(chart, "What does my chart say about career this year?");
+  assert.ok(yearAsk.claims.some((c) => c.text.includes(String(chart.targetYear)) && /activated in \w{3} \d{4}/.test(c.text)), "this-year Ask names the year and its activating month");
+  assert.ok(!customQuestionAnswer(chart, "What does my chart say about career?").claims.some((c) => c.text.includes("where this question lands")), "no timeframe, no transit claim");
+  assert.ok(decadeLang.includes(`Ages ${selectedDecade.startAge}-${selectedDecade.endAge} activate the`), "decade evidence is a capitalised sentence");
   console.log("custom reading ok: deterministic routes, topic alignment gate, computed claim-level evidence");
 
   const { readFileSync } = await import("node:fs");

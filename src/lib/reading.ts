@@ -424,6 +424,26 @@ export function customQuestionAnswer(chart: ChartFact, rawQuestion: string): Cus
     ];
   }
 
+  // A timeframe in the question ("career this year") must be answered, not
+  // dropped for the natal pattern alone (QA 2026-12-19: Ask ignored
+  // "this year"). Add the computed transit for that scope: the month that
+  // activates the topic palace this year, or the current/next month.
+  const scope = /\bthis year\b/i.test(question) ? "year"
+    : /\bthis month\b/i.test(question) ? "month"
+    : /\bnext month\b/i.test(question) ? "next-month"
+    : null;
+  if (scope && topic !== "timing" && chart.monthlyHoroscopes.length === 12) {
+    const topicPalace = TOPIC_PALACES[topic][0];
+    const currentMonth = Math.max(0, Math.min(11, Number(chart.targetDate.slice(5, 7)) - 1));
+    const month = scope === "year"
+      ? chart.monthlyHoroscopes.find((m) => m.palace === topicPalace) ?? chart.monthlyHoroscopes[currentMonth]
+      : chart.monthlyHoroscopes[scope === "next-month" ? Math.min(11, currentMonth + 1) : currentMonth];
+    const when = scope === "year" ? `in ${chart.targetYear}` : scope === "month" ? "this month" : "next month";
+    claims = [...claims, groundedClaim(chart, month.palace,
+      `is activated in ${month.monthLabel} by the ${month.transitPalace} Palace transit, which is where this question lands ${when}`,
+      month.action, month.evidence)];
+  }
+
   return { topic, title: CUSTOM_TOPIC_TITLES[topic], question, verdict, claims };
 }
 
