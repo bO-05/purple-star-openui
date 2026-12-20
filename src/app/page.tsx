@@ -425,6 +425,11 @@ export default function Page() {
                 : "Computed screens are instant. This screen was answered on this device."}
       </p>
 
+      <div className="proof-strip">
+        <p><strong>Any birth city, through Monid.</strong> Longitude and the UTC offset in force on the birth date are shown before the chart builds, so true solar time works outside the built-in cities.</p>
+        <button type="button" className="chip" onClick={() => setStep(2)}>Try a birth city</button>
+      </div>
+
       <main>
       <section className="birth" aria-labelledby="birth-heading">
         <div className="birth-head">

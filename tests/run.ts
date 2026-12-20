@@ -492,6 +492,7 @@ let asyncTestsPassed = false;
   assert.ok(pageSource.includes('onClick={() => { setQuestion(prompt); void ask("ask", prompt); }}'), "Ask chips use the shared cancellation path");
   assert.ok(pageSource.includes('if (submitted) void ask("ask", submitted);'), "custom questions use the shared cancellation path");
   assert.ok(pageSource.includes('hidden={soloPrompt && !hasPartner}'), "solo compat panel hides the previous article instead of stacking above it");
+  assert.ok(pageSource.includes("Any birth city, through Monid.") && pageSource.includes("Try a birth city") && pageSource.includes("onClick={() => setStep(2)}"), "Monid proof is visible on the first screen with a one-tap route to the city lookup");
   assert.ok(pageSource.includes("setSoloPrompt(false);\n    setScreenBirth(b);\n    setError(\"\");"), "every ask() clears the solo panel so nav/preset/custom screens are not hidden behind it");
   assert.ok(pageSource.includes('ref={soloRef}'), "solo compat panel takes scroll and focus when it opens");
   // QA 2026-12-19 09:44: future birth date read "Age now -71"; a long
