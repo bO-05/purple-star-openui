@@ -454,6 +454,10 @@ let asyncTestsPassed = false;
     // fell to the yearly-transit Health lead; it is a love question.
     ["Will I meet someone serious in 2027?", "love"],
     ["When will I meet someone?", "love"],
+    // Freeze regression 2026-12-20: luck/fortune fell to timing via "year".
+    ["How is my luck and fortune this year?", "fortune"],
+    ["Am I a lucky person?", "fortune"],
+    ["Will my fortune improve in 2027?", "fortune"],
   ] as const) assert.equal(customQuestionTopic(q), topic, `topic routes: ${q}`);
   assert.equal(askAligned('root = Screen("X","buy a house?",[v,e1,e2])\nv = VerdictCard("V","Travel Palace active, delay","n")\ne1 = EvidenceLine("Travel Palace: Tian Ji, Temple brightness")\ne2 = EvidenceLine("Career Palace: Tai Yang, Prosperous brightness")', "Is this a good month to buy a house?"), false, "house answer through Travel rejected");
   assert.equal(askAligned('root = Screen("X","buy a house?",[v,e1,e2])\nv = VerdictCard("V","Property Palace sets the house terms","n")\ne1 = EvidenceLine("Property Palace: Tian Fu, Prosperous brightness")\ne2 = EvidenceLine("Wealth Palace: Wu Qu, Level brightness")', "Is this a good month to buy a house?"), true, "house answer through Property accepted");

@@ -229,7 +229,7 @@ export function compatAnswer(a: ChartFact, b: ChartFact): CompatAnswer {
     evidence: [evidenceLine(palaceByName(a, "Spouse")), evidenceLine(palaceByName(b, "Spouse"))],
   };
 }
-export type CustomQuestionTopic = "career" | "wealth" | "love" | "timing" | "health" | "property" | "children" | "family" | "friends" | "travel" | "study" | "general";
+export type CustomQuestionTopic = "career" | "wealth" | "love" | "timing" | "health" | "property" | "children" | "family" | "friends" | "travel" | "study" | "fortune" | "general";
 
 export interface GroundedClaim {
   text: string;
@@ -256,6 +256,7 @@ const CUSTOM_TOPIC_TITLES: Record<CustomQuestionTopic, string> = {
   friends: "Friends and your social circle in your chart",
   travel: "Moving and life elsewhere in your chart",
   study: "Study and qualifications in your chart",
+  fortune: "Luck and fortune in your chart",
   general: "Your chart, through this question",
 };
 
@@ -309,6 +310,11 @@ export function customQuestionTopic(question: string): CustomQuestionTopic {
   if (new RegExp(`\\b(love|relationships?|partners?|romance|romantic|marr(?:y|ied|ying|iages?)|spouses?|dating|boyfriends?|girlfriends?|husbands?|wif(?:e|es)|wives|weddings?|divorc\\w*|breakups?|break up|engaged|engagements?|affairs?|cheat\\w*|crush(?:es)?|patterns?|repeat(?:ing|s)?|meet (?:my|a) (?:partner|wife|husband)|meet someone|someone serious|(?:cinta|pasangan|pacar|pernikahan|jodoh|hubungan|suami|istri|tunangan|cerai|perceraian|mantan|gebetan)${id}|menikah|putus|bercerai|kencan|selingkuh|perselingkuhan)\\b`).test(q)) return "love";
   if (new RegExp(`\\b(wealth|money|incomes?|salar(?:y|ies)|financ\\w*|savings?|save|saving|debts?|loans?|invest\\w*|rich|retire\\w*|business profit|crypto|bitcoin|stocks?|inheritance|lottery|gambl\\w*|(?:uang|gaji|penghasilan|tabungan|utang|hutang|pinjaman|investasi|rezeki|rejeki|keuangan|pensiun|saham|kredit|warisan|cicilan)${id}|kaya)\\b`).test(q)) return "wealth";
   if (new RegExp(`\\b(careers?|jobs?|work(?:s|ing|ed)?|workplaces?|promot\\w*|boss(?:es)?|business(?:es)?|professions?|roles?|quit\\w*|resign\\w*|startups?|freelanc\\w*|hir\\w*|fir(?:ed|ing)|interviews?|offers?|offered|unemployed|resumes?|fame|famous|celebrity|writ(?:e|ing|er|ers)|authors?|novels?|publish\\w*|(?:karier|pekerjaan|bos|atasan|promosi|usaha|bisnis|kantor|jabatan)${id}|kerja|bekerja|dipecat|wawancara|pengangguran|wirausaha|wiraswasta)\\b`).test(q)) return "career";
+  // Freeze regression 2026-12-20: "How is my luck and fortune this year?"
+  // fell to timing (the word "year") and led with the decade palace, while
+  // the Fortune Palace sat unasked. Luck/fortune is its own topic, checked
+  // before timing so a timeframe cannot steal it.
+  if (new RegExp(`\\b(luck|lucky|unlucky|fortunes?|fortunate|(?:keberuntungan)${id})\\b`).test(q)) return "fortune";
   if (new RegExp(`\\b(when|timing|months?|years?|decades?|turns?|periods?|soon|forecasts?|kapan|(?:waktu|tahun|bulan)${id})\\b`).test(q)) return "timing";
   return "general";
 }
@@ -319,7 +325,7 @@ export function customQuestionTopic(question: string): CustomQuestionTopic {
 export const TOPIC_PALACES: Record<CustomQuestionTopic, string[]> = {
   career: ["Career"], wealth: ["Wealth"], love: ["Spouse"], timing: ["Life"],
   health: ["Health"], property: ["Property"], children: ["Children"],
-  family: ["Parents"], friends: ["Friends"], travel: ["Travel"], study: ["Parents", "Career"], general: ["Life"],
+  family: ["Parents"], friends: ["Friends"], travel: ["Travel"], study: ["Parents", "Career"], fortune: ["Fortune"], general: ["Life"],
 };
 const TOPIC_WORDS: Record<CustomQuestionTopic, RegExp> = {
   career: /career|job|work|business|role|promotion|interview|boss|fame|famous|writing|author|book|karier|kerja|pekerjaan|usaha|bisnis|atasan|jabatan|dipecat|wawancara/i,
@@ -333,6 +339,7 @@ const TOPIC_WORDS: Record<CustomQuestionTopic, RegExp> = {
   friends: /friend|lonely|loneliness|social/i,
   travel: /abroad|move|moving|travel|relocat|overseas|passport|vacation|holiday|pindah|merantau|perjalanan|paspor|liburan|mudik/i,
   study: /study|studies|degree|school|university|universities|exam|learn|thesis|kuliah|belajar|ujian|skripsi/i,
+  fortune: /luck|fortune|fortunate|keberuntungan/i,
   general: /./,
 };
 export function askAligned(lang: string, question: string): boolean {
@@ -462,6 +469,12 @@ export function customQuestionAnswer(chart: ChartFact, rawQuestion: string): Cus
     claims = [
       groundedClaim(chart, "Career", "shows what the study must convert into", "Name the role the degree unlocks before enrolling."),
       groundedClaim(chart, "Fortune", "shows the study rhythm you can sustain", "Short daily sessions beat weekend cramming for this chart."),
+    ];
+  } else if (topic === "fortune") {
+    verdict = groundedClaim(chart, "Fortune", "describes luck, inner weather and what actually restores you", "Judge luck by what repeats when you are rested, not by one good or bad week.");
+    claims = [
+      groundedClaim(chart, "Life", "sets the instinct you bring to chance and opportunity", "Notice whether you act on openings or wait for certainty first."),
+      groundedClaim(chart, "Travel", "shows whether movement and new settings change your fortune", "Test a new setting for a defined period before calling it luck."),
     ];
   } else {
     verdict = groundedClaim(chart, "Life", "sets the instinct behind this question", "Start with the pattern that repeats in ordinary situations, then choose one concrete response.");
